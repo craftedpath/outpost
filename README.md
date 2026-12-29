@@ -30,8 +30,6 @@ When Outpost opens, connect any AI provider you already use in **Settings > Prov
 npm run desktop:dist:mac
 ```
 
-Local builds do not configure an auto-update server unless you pass `ORBIT_UPDATE_URL=https://updates.example.com` (or `ORBIT_UPDATE_DOMAIN`).
-
 ## Useful commands
 
 ```bash
@@ -44,11 +42,10 @@ npm run site:dev           # Run the static site locally
 npm run site:build         # Build the static site
 ```
 
-## Optional self-hosted services
+## Outpost Remote
 
-- **macOS auto-updates:** Deploy `desktop/update-worker/` to your own Cloudflare account with `npm --prefix desktop run updates:deploy -- --domain updates.example.com`, then ship releases with `ORBIT_UPDATE_URL=https://updates.example.com npm --prefix desktop run release:mac`. The site's Download for Mac button links to that server's `/download` address when `ORBIT_UPDATE_URL` (or `ORBIT_DOWNLOAD_URL`) is set at site build time.
-- **Outpost Remote relay:** Direct Wi-Fi/LAN and Tailscale work without a relay. To deploy your own Cloudflare Durable Object relay, run `npm --prefix desktop run relay:deploy -- --domain relay.example.com`.
-- **iOS app signing:** Set `ORBIT_IOS_BUNDLE_ID` and `ORBIT_APPLE_TEAM_ID` before running `iOS/scripts/native.rb` (and `ORBIT_APNS_TEAM_ID` / `ORBIT_APNS_TOPIC` on the Mac if using APNs push).
+The iPhone app connects directly to your Mac over Wi-Fi or Tailscale.
+To host your own relay, run `npm --prefix desktop run relay:deploy -- --domain relay.example.com`.
 
 ## Contributing
 
