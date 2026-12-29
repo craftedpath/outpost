@@ -1,0 +1,15 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	// Static files only: Cloudflare serves dist/ and the site 404 page for anything else.
+	// Set CLOUDFLARE_ACCOUNT_ID in the environment. outpost.computer is already attached to this Worker,
+	// and redirect-worker/ sends www.outpost.computer, orbt.me and www.orbt.me there.
+	"name": "orbit-site",
+	"compatibility_date": "2026-11-23",
+	"assets": {
+		"directory": "./dist",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page"
+	},
+	"workers_dev": true,
+	"preview_urls": true
+}

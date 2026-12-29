@@ -1,0 +1,99 @@
+.mobile-actions, .mobile-privacy, .mobile-device, .mobile-settings summary, .mobile-device small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-settings-content > header.mobile-heading { margin-bottom: 16px; }
+.app-settings-content:has(> .mobile-settings) { --content-width: 620px; }
+.mobile-settings { max-width: 620px; }
+.mobile-settings .app-settings-section { margin-bottom: 20px; }
+.mobile-settings .app-setting-row > span.settings-control { width: auto; display: flex; justify-content: flex-end; }
+.mobile-methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 28px;
+}
+.mobile-methods button {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  padding: 16px;
+  text-align: left;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background var(--control-dur), border-color var(--control-dur);
+}
+.mobile-methods button:enabled:hover { background: var(--fill-quiet); border-color: var(--ring); }
+.mobile-methods button[aria-pressed=true] { background: var(--fill); border-color: var(--ink-soft); color: var(--ink); }
+.mobile-check { position: absolute; top: 14px; right: 14px; }
+.mobile-methods strong { margin-top: 9px; line-height: 1.3; }
+.mobile-methods strong, .mobile-device strong { font-size: var(--text-body); font-weight: var(--weight-semibold); }
+.mobile-methods small, .mobile-guide small, .mobile-pairing__card small, .mobile-privacy, .mobile-device small {
+  font-size: var(--text-tiny);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.mobile-pairing__card { display: flex; align-items: center; gap: 26px; }
+.mobile-pairing__card .mobile-pairing__copy { max-width: 340px; }
+.mobile-pairing__card small { margin-top: 6px; }
+.mobile-guide { display: grid; gap: 10px; }
+.mobile-guide h2 { margin: 0; font-size: var(--text-title); font-weight: var(--weight-semibold); }
+.mobile-guide p { margin: 0; max-width: 58ch; font-size: var(--text-body); color: var(--muted); line-height: 1.55; }
+.mobile-guide label { font-size: var(--text-secondary); margin-top: 8px; }
+.mobile-error, .mobile-note { font-size: var(--text-body); line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.mobile-error { color: var(--danger-ink); }
+.mobile-guide code { display: block; margin-top: 8px; user-select: text; font-size: var(--text-caption); overflow-wrap: anywhere; }
+.mobile-device > div { min-width: 0; overflow-wrap: anywhere; }
+.mobile-methods button:disabled { cursor: default; }
+.mobile-actions small { color: var(--muted); font-size: var(--text-caption); }
+.mobile-actions { gap: 12px; flex-wrap: wrap; }
+.mobile-actions input { flex: 1; min-width: min(100%, 245px); }
+.mobile-privacy { margin: 22px 0; }
+.mobile-privacy svg { flex: none; }
+.mobile-power { border-top: 1px solid var(--line); padding-top: 8px; }
+.mobile-power .app-setting-row small { overflow-wrap: anywhere; }
+.mobile-device { gap: 14px; padding: 18px 0 0; }
+.mobile-device small { margin-top: 4px; gap: 5px; }
+.mobile-device small svg { color: var(--success); }
+.mobile-device button { margin-left: auto; }
+.mobile-settings summary { color: var(--muted); cursor: pointer; width: fit-content; min-height: 36px; font-size: var(--text-secondary); }
+.mobile-settings summary:hover { color: var(--ink); }
+.mobile-settings summary::-webkit-details-marker { display: none; }
+.mobile-settings details[open] summary svg { transform: rotate(90deg); }
+.mobile-settings :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@container workspace (max-width: 600px) {
+  .mobile-methods { gap: 6px; }
+  .mobile-methods button { padding: 12px; }
+  .mobile-check { top: 10px; right: 10px; }
+  .mobile-pairing__card { gap: 18px; }
+  .mobile-pairing__card .mobile-pairing__qr { width: 138px; height: 138px; }
+}
+@container workspace (max-width: 480px) {
+  .mobile-methods { grid-template-columns: 1fr; margin-bottom: 20px; }
+  .mobile-methods button { grid-template-columns: 28px 1fr; align-items: center; gap: 2px 10px; }
+  .mobile-methods button > svg:first-child { grid-row: span 2; }
+  .mobile-methods strong { margin: 0; }
+  .mobile-check { top: calc(50% - 9px); right: 14px; }
+  .mobile-pairing__card { flex-direction: column; text-align: center; }
+  .mobile-pairing__card .mobile-pairing__copy { justify-items: center; }
+  .mobile-power details .app-setting-row { flex-wrap: wrap; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-methods button { transition: none; }
+}
+@container workspace (max-width: 480px) {
+  .mobile-settings :is(.ow-button, .ow-input, summary) { min-height: 44px; min-width: 44px; }
+  .mobile-settings .toggle {
+    width: 45px;
+    height: 44px;
+    border: solid transparent;
+    border-width: 13px 7px;
+    background-clip: padding-box;
+    border-radius: var(--radius-md) / 50%;
+  }
+}

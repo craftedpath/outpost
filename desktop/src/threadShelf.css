@@ -1,0 +1,98 @@
+.thread-shelf {
+  flex: none;
+  max-height: 60%;
+  padding: 4px 8px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  --acc-expand: calc(var(--duration-fast) * .8);
+  --acc-collapse: var(--acc-expand);
+  --acc-chevron: var(--acc-expand);
+}
+.thread-shelf .bot-section { grid-template-columns: minmax(0, 1fr); }
+.thread-shelf .bot-section__title.codebase-live-heading {
+  grid-template-columns: 1fr auto 12px;
+  min-height: 29px;
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.thread-shelf .bot-section__title:hover { color: var(--ink); }
+.thread-shelf .bot-section__title svg {
+  opacity: 1;
+  transform: none;
+  color: inherit;
+  transition: rotate var(--acc-chevron) var(--acc-ease);
+}
+.thread-shelf .t-acc[data-open="true"] .bot-section__title svg { rotate: 90deg; }
+@media (prefers-reduced-motion: reduce) {
+  .thread-shelf .bot-section__title svg { transition: none; }
+}
+/* Keep the last row still while the heading opens upward. */
+.thread-shelf .t-acc-panel-inner { display: flex; flex-direction: column; justify-content: flex-end; }
+.thread-shelf__rows { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.thread-shelf__rows small { padding: 6px 10px; color: var(--muted); font-size: var(--text-caption); }
+/* A shelf row is two lines: the title, then its folder and elapsed time in gray. */
+.thread-shelf__title, .thread-shelf__meta { display: flex; align-items: center; min-width: 0; }
+.thread-shelf__title { gap: 7px; min-height: 27px; padding-top: 4px; }
+.thread-shelf__title .codebase-thread__title { flex: 0 1 auto; min-width: 0; }
+.thread-shelf__title > .thread-status { margin-left: auto; }
+.thread-shelf__meta { gap: 5px; padding-bottom: 8px; color: var(--muted); font-size: var(--text-caption); font-weight: var(--weight-regular); }
+.thread-shelf__meta > :nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-shelf__meta > svg, .thread-shelf__time, .thread-shelf__title > .thread-status { flex: none; }
+.thread-shelf__time { font-variant-numeric: tabular-nums; }
+.thread-shelf__time::before { content: "·"; margin-right: 5px; color: var(--quiet); }
+/* A running row rests on its own fill, a step above the sidebar and a step below hover
+   and selected, so the working shimmer crosses a card with edges. */
+.thread-shelf__rows:has(> .is-working) { gap: 4px; }
+.thread-shelf .codebase-thread.is-working:not(:hover, :focus-within, .is-selected, :has(.thread-snooze[aria-expanded=true])) {
+  --thread-row-ring: var(--surface-1);
+  background: var(--surface-1);
+}
+.thread-shelf .codebase-thread.is-detailed .codebase-thread__archive:not(.thread-snooze) { width: 24px; }
+/* Snooze takes the working mark's place at the end of the title. A snoozed row has no
+   mark, so its title stops short of the Unsnooze button, which always shows. */
+.thread-shelf__row:is(:hover, :focus-within, :has(.thread-snooze[aria-expanded=true])) .thread-shelf__title > .thread-status { visibility: hidden; }
+.thread-shelf__row:not(.is-working) .thread-shelf__title { padding-right: 28px; }
+.codebase-thread.is-detailed:has(.thread-snooze[aria-expanded=true]) { background: var(--surface-hover); }
+.codebase-thread.is-detailed .thread-snooze[aria-expanded=true] { width: 22px; background: var(--fill); color: var(--ink); }
+.codebase-thread.is-detailed:has(.thread-snooze[aria-expanded=true]) .codebase-thread__status { display: none; }
+.codebase-thread.is-detailed:has(.thread-snooze[aria-expanded=true]) .codebase-thread__actions {
+  padding-left: 24px;
+  background: linear-gradient(90deg, transparent, var(--surface-hover) 20px);
+}
+/* A shelf row's title already leaves room for its one button, so it needs no fade over the title's end. */
+.codebase-thread.is-detailed.thread-shelf__row:is(:hover, :focus-within, :has(.thread-snooze[aria-expanded=true])) .codebase-thread__actions { padding-left: 0; background: none; }
+.codebase-thread.is-detailed:has(.thread-snooze[aria-expanded=true]) .codebase-thread__pin { width: 22px; }
+.codebase-thread.is-detailed:has(.thread-snooze[aria-expanded=true]) .codebase-thread__done { width: 56px; }
+.thread-snooze-menu {
+  position: fixed;
+  z-index: 1500;
+  padding: 5px;
+  width: 244px;
+  color: var(--ink);
+  color-scheme: dark;
+  -webkit-app-region: no-drag;
+}
+.thread-snooze-menu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
+  cursor: pointer;
+  padding: 8px 10px;
+  width: 100%;
+  min-height: 33px;
+}
+.thread-snooze-menu button:is(:hover, :focus-visible) { background: var(--fill); }
+.thread-snooze-menu button span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.thread-snooze-menu hr { margin: 4px 8px; border: none; border-top: 1px solid var(--line); }
+.thread-snooze-menu label { display: grid; gap: 8px; padding: 8px; font-size: var(--text-label); }
+.thread-snooze-menu input { min-width: 0; color: var(--ink); background: var(--fill); border: 1px solid var(--line); border-radius: var(--radius-control); font: inherit; padding: 6px; }
+.thread-snooze-menu form div { display: flex; justify-content: space-between; padding: 4px 8px; }
+.thread-snooze-menu form button { width: auto; }
+.thread-snooze-menu button[type=submit] { background: var(--ink); color: var(--surface-0); }

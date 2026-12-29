@@ -1,0 +1,10 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	// Only the site addresses. updates., relay., share. and links.orbt.me belong to other
+	// Workers, and installed apps still use them.
+	"name": "outpost-site-redirect",
+	"main": "index.js",
+	"compatibility_date": "2026-11-23",
+	"workers_dev": false,
+	"preview_urls": false
+}

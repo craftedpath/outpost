@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "orbit-update-server",
+  "main": "index.js",
+  "compatibility_date": "2026-08-21",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
+  "r2_buckets": [
+    {
+      "binding": "RELEASES",
+      "bucket_name": "orbit-app-updates"
+    }
+  ]
+}

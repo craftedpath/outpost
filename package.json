@@ -1,0 +1,19 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "outpost",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "desktop:dev": "npm --prefix desktop run desktop:dev",
+    "desktop:start": "npm --prefix desktop run desktop",
+    "desktop:web": "npm --prefix desktop run dev",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:test": "npm --prefix desktop test",
+    "desktop:dist:mac": "npm --prefix desktop run dist:mac",
+    "desktop:install:mac": "npm --prefix desktop run install:mac",
+    "desktop:release:mac": "npm --prefix desktop run release:mac",
+    "site:dev": "npm --prefix site run dev",
+    "site:build": "npm --prefix site run build",
+    "site:deploy": "npm --prefix site run deploy"
+  }
+}

@@ -1,0 +1,14 @@
+---
+import Legal, { legalDocuments } from '@/components/legal';
+import Base from '@/layouts/Base.astro';
+
+const legalDocument = legalDocuments.privacy;
+---
+
+<Base
+    title={`${legalDocument.title} - Outpost`}
+    description={legalDocument.description}
+    canonical={new URL('/privacy', Astro.site).href}
+>
+    <Legal document="privacy" />
+</Base>

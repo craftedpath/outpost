@@ -1,0 +1,86 @@
+/* Envoy's outlined plan, with Outpost's transcript type and accordion motion. */
+.plan-card {
+  position: relative;
+  min-width: 0;
+  padding: 4px 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-body);
+  color: var(--ink-soft);
+}
+.work-transcript__work[data-open="false"] + .plan-card { margin-top: var(--transcript-gap); }
+.plan-card + .work-transcript__answer { padding-top: var(--transcript-gap); }
+.plan-card__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.plan-card__head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan-card__head > svg { flex: none; }
+.plan-card__mark.dome-mark { width: 16px; height: 16px; color: var(--ink); }
+.plan-card__title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan-card__title { margin-right: auto; font-weight: var(--weight-medium); }
+.plan-card__count { color: var(--muted); font-size: var(--text-caption); }
+.plan-card__count { flex: none; font-variant-numeric: tabular-nums; }
+.plan-card__caret { color: var(--muted); transition: transform var(--acc-chevron) var(--acc-ease); }
+.plan-card__head:hover .plan-card__caret { color: var(--ink); }
+.plan-card__head[aria-expanded="true"] .plan-card__caret { transform: rotate(90deg); }
+.plan-card__steps { display: grid; gap: 2px; margin: 0; padding: 2px 0 10px; list-style: none; }
+.plan-card__step {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  min-height: 26px;
+  padding: 3px 0;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.plan-card__step svg { justify-self: center; margin-top: 3px; }
+.plan-card__step.is-working, .plan-card__step.is-waiting { color: var(--ink); }
+.plan-card__step.is-done svg, .plan-card__head .is-done { color: var(--success); }
+@media (prefers-reduced-motion: no-preference) {
+  .plan-card .is-shimmer {
+    color: transparent;
+    background: linear-gradient(90deg, var(--muted) 18%, var(--ink) 48%, var(--muted) 78%);
+    background-size: 220% 100%;
+    background-clip: text;
+    animation: status-shimmer var(--shimmer-dur) var(--ease-linear) infinite;
+  }
+  .plan-card:has(.plan-card__mark)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--plan-angle), transparent 230deg, color-mix(in srgb, var(--accent) 36%, transparent) 322deg, transparent 360deg);
+    mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+    mask-composite: exclude;
+    animation: plan-gleam 4.4s linear infinite;
+  }
+}
+@property --plan-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes plan-gleam { to { --plan-angle: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .plan-card__caret { transition: none; }
+}
+
+@media (max-width: 540px) {
+  .plan-card__head { min-height: 44px; }
+}

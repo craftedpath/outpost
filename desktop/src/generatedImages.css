@@ -1,0 +1,76 @@
+/* Images the agent makes with generate_image: the faint logo while each is on its way, then the picture, in the message gallery or the lone-image view. */
+/* No border: the frame blends into the image area, rounded like the image that replaces it. */
+.image-job__frame { position: relative; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface-1); }
+.image-job__image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter var(--duration-slow) var(--ease-smooth-out), opacity var(--duration-slow) var(--ease-smooth-out); }
+/* While an image is on its way the frame is the plain placeholder surface, with a small, faint logo in the middle. */
+.image-job__frame:is(.is-generating, .is-developing), .image-jobs-thumb__blank { background: var(--fill-quiet); }
+/* In the gallery the stage already draws that surface, so the frame inside it adds none and the two read as one. */
+.image-job__frame.is-fill:is(.is-generating, .is-developing) { background: transparent; }
+.image-job__mark { position: absolute; inset: 0; display: grid; place-items: center; color: var(--quiet); opacity: 0.55; animation: outpost-restoring-rise 600ms var(--ease-smooth-out) both; }
+.image-job__mark .dome-mark { position: relative; width: clamp(16px, 14%, 56px); height: auto; aspect-ratio: 1; color: inherit; }
+/*
+ * A faint field of stars that grows denser toward the edges, like a vignette. Three layers each start closer to the
+ * edge than the last: a sparse scatter from a third of the way out, more stars from about 60%, and a dense band
+ * along the rim. Each layer tiles a few dots at sizes that do not line up, so the field never looks repeated, and the
+ * rim layer twinkles slowly. All CSS, so it costs nothing per frame.
+ */
+.image-job__stars { position: absolute; inset: 0; --star: color-mix(in srgb, var(--ink) 80%, transparent); --reach: 38%; background-image: radial-gradient(1px 1px at 18% 22%, var(--star) 60%, transparent), radial-gradient(1px 1px at 71% 64%, var(--star) 60%, transparent), radial-gradient(1.5px 1.5px at 43% 81%, var(--star) 55%, transparent); background-size: 113px 97px, 151px 131px, 197px 173px; -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, transparent var(--reach), var(--mask-opaque) 100%); mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, transparent var(--reach), var(--mask-opaque) 100%); opacity: 0.6; }
+.image-job__stars.is-mid { --reach: 60%; background-image: radial-gradient(1px 1px at 62% 12%, var(--star) 60%, transparent), radial-gradient(1px 1px at 8% 58%, var(--star) 60%, transparent), radial-gradient(1.5px 1.5px at 36% 40%, var(--star) 55%, transparent); background-size: 61px 53px, 79px 71px, 103px 89px; }
+.image-job__stars.is-edge { --reach: 80%; background-image: radial-gradient(1px 1px at 22% 34%, var(--star) 60%, transparent), radial-gradient(1px 1px at 77% 18%, var(--star) 60%, transparent), radial-gradient(1px 1px at 51% 73%, var(--star) 60%, transparent), radial-gradient(1.5px 1.5px at 9% 88%, var(--star) 55%, transparent); background-size: 29px 23px, 37px 31px, 43px 41px, 59px 47px; animation: image-job-stars-twinkle 5.2s var(--ease-in-out) infinite alternate; }
+@keyframes image-job-stars-twinkle { from { opacity: 0.25; } to { opacity: 0.7; } }
+/* As the picture arrives the mark lifts away into a blur, the way the restoring screen departs. */
+.image-job__mark.is-leaving { animation: image-job-mark-leave 520ms var(--ease-smooth-out) forwards; }
+@keyframes image-job-mark-leave { to { opacity: 0; transform: scale(1.12); filter: blur(8px); } }
+/* The picture opens out from the mark's centre and comes into focus. */
+.image-job__arrive { animation: image-job-arrive 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes image-job-arrive {
+  from { clip-path: circle(0% at 50% 48%); filter: blur(14px); transform: scale(1.04); opacity: 0.5; }
+  to { clip-path: circle(75% at 50% 48%); filter: none; transform: none; opacity: 1; }
+}
+/* The status line's text shimmers while images are on the way, the way activity rows do. */
+.image-jobs-status .is-shimmer { color: transparent; background: linear-gradient(90deg, var(--muted) 18%, var(--ink) 48%, var(--muted) 78%); background-size: 220% 100%; background-clip: text; -webkit-background-clip: text; animation: status-shimmer var(--shimmer-dur) var(--ease-linear) infinite; }
+.image-job__cancel { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--surface-0) 82%, transparent); backdrop-filter: blur(8px); opacity: 0; cursor: pointer; transition: opacity var(--duration-fast) var(--ease-smooth-out); }
+.image-job__frame:is(:hover, :focus-within) .image-job__cancel { opacity: 1; }
+.image-job__cancel:focus-visible, .image-job__retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.image-job__problem { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px; color: var(--muted); text-align: center; }
+.image-job__frame.is-failed .image-job__problem > svg { color: var(--danger); }
+.image-job__problem strong { color: var(--ink); font-size: var(--type-body); font-weight: var(--weight-medium); }
+.image-job__problem p { max-width: 28em; margin: 0; font-size: var(--type-caption); line-height: 1.45; }
+.image-job__retry { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--surface-2); font: inherit; font-size: var(--type-caption); cursor: pointer; }
+.image-job__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Gallery: the message gallery and lone-image view, fed by calls as they start. */
+/* Bot bubbles shrink to their content, and placeholders have no intrinsic size, so the bubble takes the full width the way work transcripts do. */
+.message--bot .message__bubble:has(.image-jobs-images) { width: 100%; }
+.image-jobs-images { display: grid; gap: 8px; margin: 4px 0 12px; }
+.image-jobs-status { display: flex; align-items: center; gap: 8px; min-height: 24px; color: var(--muted); font-size: var(--type-body); }
+.image-jobs-status strong { color: var(--ink); font-weight: var(--weight-medium); }
+.image-jobs-status > svg { color: var(--quiet); }
+.image-jobs-status__time { color: var(--quiet); font-size: var(--type-caption); font-variant-numeric: tabular-nums; }
+.image-jobs-status__cancel { margin-left: auto; padding: 3px 8px; border: 0; border-radius: var(--radius); color: var(--muted); background: transparent; font: inherit; font-size: var(--type-caption); cursor: pointer; }
+.image-jobs-status__cancel:hover, .image-jobs-status__cancel:focus-visible { color: var(--ink); background: var(--surface-hover); }
+
+/* A lone call is sized like the finished image will be: full width, capped at the 480px .message__image height. */
+.image-jobs-single { width: min(100%, calc(480px * var(--image-job-ratio))); }
+.image-jobs-single .image-job__frame { border-radius: var(--radius-sm); }
+.image-jobs-single__image { max-width: 100%; }
+
+/* In the gallery stage a running call keeps its own shape, contained in the 4:3 stage like a finished image is. */
+.image-jobs-gallery__slot { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; }
+.image-job__frame.is-fill { width: min(100cqw, calc(100cqh * var(--image-job-ratio))); border-radius: var(--radius-sm); }
+.image-jobs-gallery .message__gallery-stage:hover .image-job__cancel { opacity: 1; }
+
+/* Thumbnails show each call's own state. */
+.image-jobs-thumb__blank { position: absolute; inset: 0; }
+.image-jobs-thumb .image-job__image { position: absolute; inset: 0; }
+.image-jobs-thumb__badge { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; color: white; background: rgb(0 0 0 / 0.6); }
+.image-jobs-thumb__badge.is-failed { color: var(--danger); }
+/* A thumbnail that still needs attention stays readable when it is not selected. */
+.image-jobs-thumb.is-failed, .image-jobs-thumb.is-cancelled { opacity: 0.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .image-jobs-status .is-shimmer, .image-job__mark, .image-job__stars.is-edge { animation: none; }
+  .image-job__mark.is-leaving { animation: none; opacity: 0; }
+  .image-job__arrive { animation: none; }
+  .image-job__image, .image-job__cancel { transition: none; }
+}

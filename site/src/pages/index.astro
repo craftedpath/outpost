@@ -1,0 +1,115 @@
+---
+import { Plus } from 'lucide-react';
+import Base from '@/layouts/Base.astro';
+import Brand from '@/components/brand';
+import DownloadButton from '@/components/download-button';
+import Footer from '@/components/footer';
+import Night from '@/components/home/night';
+import { still, tour } from '@/components/home/station/scenes';
+import { downloadRequirements, downloadUrl } from '@/lib/download';
+import { spaceMarks } from '@/lib/space-marks';
+import '@/styles/app-scene.css';
+import '@/styles/station.css';
+
+const title = 'Outpost for Mac | Your agents need a base.';
+const description =
+    'Bring projects, Todos, and code together in one Mac app. Give Outpost a Todo, choose your AI model, and review the work in the same place.';
+const requires = downloadUrl ? `Requires ${downloadRequirements}` : 'Coming soon to Mac';
+
+const facts = [
+    ['No Outpost account', 'Download it, open it, and start working.'],
+    ['Stored on your Mac', 'Projects, Todos, memory, and chat history stay on your disk.'],
+    ['Sent only when you run a task', 'The prompt and the files it needs go to the AI provider and tools you chose.'],
+];
+const questions = [
+    ['What can I give Outpost to do?', 'Start with a Todo like "Check the mobile layout." Outpost can open your site, test the page at phone size, and show you where it breaks. Open your codebase and it can fix the issue in the same app.'],
+    ['What does it cost to run?', 'You connect your own AI account or API key. Your provider may charge for a subscription or usage.'],
+    ['Can I review changes first?', 'Yes. Set permissions for the tools Outpost can use, choose which actions need approval, and review code changes before you commit.'],
+    ['Is this the same app as Orbit?', 'Yes. Orbit was renamed Outpost in December 2026. Copies of Orbit get it as a normal update, and your projects and chats carry over.'],
+    ['Will Outpost run on my Mac?', `Outpost requires ${downloadRequirements}. Check your chip and version in the Apple menu under About This Mac.`],
+];
+const percent = (value: number) => `${(value * 100).toFixed(3)}%`;
+---
+
+<Base title={title} description={description} canonical={new URL('/', Astro.site).href} home>
+    <div class="outpost-home">
+        <a class="sr-only focus:not-sr-only" href="#main">Skip to content</a>
+        <header class="op-header">
+            <Brand />
+            <nav aria-label="Main"><a href="#shift">Night shift</a><a href="#models">Models</a><a href="#mac">Your Mac</a><a href="#faq">FAQ</a></nav>
+            <DownloadButton />
+        </header>
+        <noscript>
+            <style is:inline>
+                .op-flat { display: block !important; }
+                .op-view > canvas, .op-tabs, .op-window, .op-word { display: none !important; }
+                .op-header { position: absolute !important; }
+                .op-stage, .op-stage .op-view { height: auto !important; min-height: 100svh; }
+                .op-dawn { height: 100svh !important; }
+                .op-stage .op-view { position: relative !important; }
+                .op-tale { position: relative !important; padding: 0 0 50svh; }
+                .op-lines { gap: 7svh; }
+                .op-lines > div { grid-area: auto !important; opacity: 1 !important; transform: none !important; }
+            </style>
+        </noscript>
+        <main id="main">
+            <section class="op-view is-tall" id="hero">
+                <div class="op-base">
+                    <img class="op-flat" src={still('still-cutaway')} alt="" loading="lazy" />
+                    <ul aria-label="Inside Outpost">
+                        {tour.map(({ name, title: line, at: [x, y, w, h] }) => (
+                            <li class="op-room" data-room style={{ left: percent(x), top: percent(y), width: percent(w), height: percent(h) }}><p><strong>{name}</strong><span>{line}</span></p></li>
+                        ))}
+                    </ul>
+                </div>
+                <canvas aria-hidden="true"></canvas>
+                <div class="op-shade"></div>
+                <div class="op-intro">
+                    <h1>Your agents<br />need a base.</h1>
+                    <p>Projects, Todos, code, and every model you use, under one roof on your Mac.</p>
+                    <div class="op-actions"><DownloadButton large /><span>{requires}</span></div>
+                </div>
+            </section>
+            <Night client:load />
+            <section class="op-plain" id="models" data-reveal>
+                <h2>Bring the plan you already pay for.</h2>
+                <p>Sign in with your Claude, ChatGPT, or Google plan, or add an OpenRouter key. Switch models any time, even between two threads on the same Project.</p>
+                <ul class="op-marks" aria-label="AI providers">
+                    {spaceMarks.map(({ label, src, path }) => (
+                        <li>
+                            {src ? <img src={src} alt="" decoding="async" /> : <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule={path?.evenOdd ? 'evenodd' : undefined} d={path?.d} /></svg>}
+                            {label}
+                        </li>
+                    ))}
+                </ul>
+            </section>
+            <section class="op-plain" id="mac" data-reveal>
+                <h2>Your workspace is a file on your Mac.</h2>
+                <div class="op-file"><b>workspace.sqlite</b><span>On your Mac</span><span>4.8 MB</span></div>
+                <dl class="op-facts">{facts.map(([name, detail]) => <div><dt>{name}</dt><dd>{detail}</dd></div>)}</dl>
+            </section>
+            <section class="op-plain op-faq" id="faq" data-reveal>
+                <h2>Before you download.</h2>
+                <div>{questions.map(([question, answer]) => <details><summary>{question}<Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div>
+            </section>
+            <section class="op-dawn" id="download">
+                <div class="op-view">
+                    <div class="op-word" aria-hidden="true">Outpost</div>
+                    <img class="op-flat" src={still('still-dawn')} alt="" loading="lazy" />
+                    <canvas aria-hidden="true"></canvas>
+                    <div class="op-shade"></div>
+                    <div class="op-dawn-copy"><h2>Set up your outpost.</h2><div><small>{requires}</small><DownloadButton large /></div></div>
+                </div>
+            </section>
+        </main>
+        <Footer />
+    </div>
+</Base>
+<script>
+    import { runDawn } from '@/components/home/station/dawn';
+    import { runRooms } from '@/components/home/station/rooms';
+    import '@/lib/header';
+    import '@/lib/reveal';
+    runRooms(document.querySelector('#hero')!);
+    runDawn(document.querySelector('#download')!);
+</script>

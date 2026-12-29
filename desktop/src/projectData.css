@@ -1,0 +1,103 @@
+.project-data,
+.data-dialog,
+.data-property {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--text-body);
+}
+.popup.data-dialog {
+  width: min(540px, 92vw);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 22px 24px;
+}
+.data-dialog .popup__title {
+  padding: 0 32px 8px 0;
+}
+.data-dialog > *,
+.project-data > * {
+  flex-shrink: 0;
+}
+.project-data small,
+.data-dialog small,
+.data-dialog details {
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+}
+.project-data [role="alert"],
+.data-dialog [role="alert"] {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.data-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.data-tools > :is(.ow-field, .ow-input, span, strong) {
+  flex: 1 1 125px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.data-tools > .ow-input--search {
+  max-width: 340px;
+}
+.data-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.data-tools label.ow-field {
+  flex-direction: column;
+  align-items: stretch;
+}
+.data-property {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.data-table {
+  overflow: auto;
+  max-width: 100%;
+}
+.data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+.data-table :is(th, td) {
+  padding: 10px 14px 10px 4px;
+  border-bottom: 1px solid var(--line);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.data-table th {
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+.data-table tbody tr {
+  cursor: pointer;
+}
+.data-table tbody tr:hover,
+.data-table tbody tr:focus-within {
+  background: var(--fill-quiet);
+}
+.data-table button {
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  padding: 0;
+  cursor: pointer;
+}
+.data-tools .custom-select--plain .custom-select__trigger {
+  min-height: 32px;
+}

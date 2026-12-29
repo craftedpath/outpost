@@ -1,0 +1,251 @@
+.native-browser {
+  --browser-frame: var(--surface-0);
+  --browser-toolbar: var(--surface-2);
+  --browser-omnibox: var(--surface-0);
+  --browser-strip-height: 40px;
+  --browser-tab-radius: var(--radius);
+  --browser-lights-inset: 12px;
+  height: 100%;
+  background: var(--browser-frame);
+  color: var(--ink);
+  user-select: none;
+}
+html.is-macos .native-browser { --browser-lights-inset: var(--traffic-lights-inset); }
+html.is-macos .native-browser.is-full-screen { --browser-lights-inset: 12px; }
+.native-browser__header {
+  background: var(--browser-frame);
+}
+.native-browser :is(button, input) { -webkit-app-region: no-drag; }
+
+/* Tab strip. Empty space drags the window; the traffic lights sit at its left. */
+.native-browser__strip {
+  display: flex;
+  align-items: flex-end;
+  height: var(--browser-strip-height);
+  padding: 0 8px 0 var(--browser-lights-inset);
+  -webkit-app-region: drag;
+}
+.native-browser__tabs {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--browser-tab-radius);
+  overflow: hidden;
+}
+.native-browser__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 240px;
+  min-width: 56px;
+  height: 34px;
+  padding: 0 6px 4px;
+  -webkit-app-region: no-drag;
+}
+/* Chrome's divider between two unselected, unhovered tabs. */
+.native-browser__tab + .native-browser__tab > button[role="tab"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+}
+.native-browser__tab:is(.is-active, :hover) > button[role="tab"]::before,
+.native-browser__tab:is(.is-active, :hover) + .native-browser__tab > button[role="tab"]::before { opacity: 0; }
+.native-browser__tab > button[role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: var(--browser-tab-radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  text-align: left;
+  cursor: default;
+  transition: background var(--control-dur) var(--ease-smooth-out), color var(--control-dur) var(--ease-smooth-out);
+}
+.native-browser__tab:not(.is-active):hover > button[role="tab"] { background: var(--fill); color: var(--ink-soft); }
+.native-browser__tab-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, var(--mask-opaque) calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, var(--mask-opaque) calc(100% - 18px), transparent);
+}
+
+/* The selected tab joins the toolbar, with curved feet at the bottom corners. */
+.native-browser__tab.is-active {
+  z-index: 1;
+  padding-bottom: 0;
+  border-radius: var(--browser-tab-radius) var(--browser-tab-radius) 0 0;
+  background: var(--browser-toolbar);
+}
+.native-browser__tab.is-active > button[role="tab"] { height: 30px; margin-bottom: 4px; color: var(--ink); }
+.native-browser__tab.is-active::before,
+.native-browser__tab.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--browser-tab-radius);
+  height: var(--browser-tab-radius);
+  background: radial-gradient(circle at var(--foot-x) 0, transparent calc(var(--browser-tab-radius) - .5px), var(--browser-toolbar) var(--browser-tab-radius));
+}
+.native-browser__tab.is-active::before { --foot-x: 0; left: calc(-1 * var(--browser-tab-radius)); }
+.native-browser__tab.is-active::after { --foot-x: 100%; right: calc(-1 * var(--browser-tab-radius)); }
+
+.native-browser__favicon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  object-fit: contain;
+}
+.native-browser__spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 1px;
+  border: 2px solid var(--fill);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: native-browser-spin .8s linear infinite;
+}
+@keyframes native-browser-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .native-browser__spinner { animation-duration: 2.4s; } }
+
+.native-browser__tab-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: -26px;
+  margin-right: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  position: relative;
+  z-index: 1;
+}
+.native-browser__tab.is-active .native-browser__tab-close { margin-bottom: 4px; }
+.native-browser__tab-close:hover { background: var(--fill); color: var(--ink); }
+.native-browser__tab:has(.native-browser__tab-close) > button[role="tab"] { padding-right: 26px; }
+
+.native-browser__new-tab {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0 0 7px 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+}
+.native-browser__new-tab:hover { background: var(--fill); color: var(--ink); }
+
+/* Toolbar: navigation, omnibox, and the agent control where Chrome keeps its profile. */
+.native-browser__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 8px;
+  background: var(--browser-toolbar);
+  box-shadow: inset 0 -1px var(--fill);
+}
+.native-browser__tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+}
+.native-browser__tool:hover:not(:disabled) { background: var(--fill); color: var(--ink); }
+.native-browser__tool:disabled { color: var(--muted); opacity: .45; }
+.native-browser__omnibox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 100px;
+  height: 30px;
+  margin: 0 6px;
+  padding: 0 14px 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--browser-omnibox);
+  color: var(--muted);
+  cursor: text;
+  transition: box-shadow var(--control-dur) var(--ease-smooth-out);
+}
+.native-browser__omnibox:hover { background: color-mix(in srgb, var(--ink) 3%, var(--browser-omnibox)); }
+.native-browser__omnibox:focus-within { background: var(--browser-omnibox); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
+.native-browser__omnibox-icon { display: grid; place-items: center; flex: none; }
+.native-browser__address {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-body);
+  user-select: text;
+}
+.native-browser__address::placeholder { color: var(--muted); }
+
+.native-browser__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+.native-browser__agent:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+.native-browser__agent > svg { color: var(--muted); }
+.native-browser__agent-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.native-browser__agent.is-busy .native-browser__agent-dot { background: var(--accent); animation: native-browser-pulse 1.2s var(--ease-smooth-out) infinite alternate; }
+.native-browser__agent.is-paused { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.native-browser__agent.is-paused .native-browser__agent-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); animation: none; }
+@keyframes native-browser-pulse { from { opacity: 1; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .native-browser__agent.is-busy .native-browser__agent-dot { animation: none; } }
+
+.native-browser__notice {
+  margin: 0;
+  padding: 7px 14px;
+  background: var(--browser-toolbar);
+  box-shadow: inset 0 -1px var(--fill);
+  color: var(--danger);
+  font-size: var(--text-caption);
+  user-select: text;
+}

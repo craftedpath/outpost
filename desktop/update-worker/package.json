@@ -1,0 +1,14 @@
+{
+  "name": "outpost-update-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config wrangler.jsonc",
+    "check": "wrangler deploy --dry-run --config wrangler.jsonc",
+    "deploy": "node ../scripts/deploy-update-server.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260821.1",
+    "wrangler": "^4.125.0"
+  }
+}

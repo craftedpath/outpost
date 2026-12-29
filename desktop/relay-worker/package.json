@@ -1,0 +1,13 @@
+{
+  "name": "outpost-remote-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config wrangler.jsonc --ip 0.0.0.0 --port 8787",
+    "check": "wrangler deploy --dry-run --config wrangler.jsonc",
+    "deploy": "node ../scripts/deploy-remote-relay.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.125.0"
+  }
+}

@@ -1,0 +1,75 @@
+---
+import '@fontsource/manrope/400.css';
+import '@fontsource/manrope/500.css';
+import '@fontsource/manrope/600.css';
+import '@fontsource/manrope/700.css';
+import '@/styles/app.css';
+import monaSans from '@/styles/mona-sans.woff2?url';
+
+type Props = {
+    title: string;
+    description: string;
+    /** Absolute canonical URL. */
+    canonical: string;
+    /** The homepage adds Open Graph, Twitter and WebSite data. */
+    home?: boolean;
+    /** Keep the page out of search results. */
+    noindex?: boolean;
+};
+
+const { title, description, canonical, home = false, noindex = false } = Astro.props;
+const shareImage = new URL('/outpost-social-share.jpg', Astro.site).href;
+const shareAlt =
+    'Your agents need a base. A lit moon station cut open to show the rooms underground.';
+const websiteJson = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Outpost',
+    alternateName: 'Orbit',
+    url: canonical,
+});
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content={description} />
+        <meta name="robots" content={noindex ? 'noindex' : 'index, follow, max-image-preview:large'} />
+        {!noindex && <link rel="canonical" href={canonical} />}
+        {
+            home && (
+                <>
+                    <meta property="og:site_name" content="Outpost" />
+                    <meta property="og:type" content="website" />
+                    <meta property="og:title" content={title} />
+                    <meta property="og:description" content={description} />
+                    <meta property="og:url" content={canonical} />
+                    <meta property="og:image" content={shareImage} />
+                    <meta property="og:image:type" content="image/jpeg" />
+                    <meta property="og:image:width" content="1200" />
+                    <meta property="og:image:height" content="630" />
+                    <meta property="og:image:alt" content={shareAlt} />
+                    <meta name="twitter:card" content="summary_large_image" />
+                    <meta name="twitter:title" content={title} />
+                    <meta name="twitter:description" content={description} />
+                    <meta name="twitter:image" content={shareImage} />
+                    <meta name="twitter:image:alt" content={shareAlt} />
+                    <script type="application/ld+json" set:html={websiteJson} />
+                </>
+            )
+        }
+        <style is:inline>
+            html { background-color: #050505; }
+        </style>
+        <link rel="preload" href={monaSans} as="font" type="font/woff2" crossorigin />
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <title>{title}</title>
+    </head>
+    <body class="font-sans antialiased">
+        <slot />
+    </body>
+</html>

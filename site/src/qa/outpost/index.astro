@@ -1,0 +1,52 @@
+---
+import { Pause, Play } from 'lucide-react';
+import { DomeMark } from '../../../../desktop/src/DomeMark.jsx';
+import { still } from '@/components/home/station/scenes';
+import '@/styles/app.css';
+import '@/styles/station.css';
+import './board.css';
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>Outpost launch film and campaign</title>
+        <style is:inline>html { background-color: #050505; }</style>
+    </head>
+    <body class="outpost-home font-sans antialiased">
+        <main class="bd">
+            <header class="bd-head"><h1><DomeMark />Outpost</h1><p>The launch film and campaign. Only the dev server shows this page.</p></header>
+            <section aria-labelledby="film">
+                <h2 id="film">Launch film</h2>
+                <div class="bd-film" data-film>
+                    <canvas aria-hidden="true"></canvas>
+                    <p aria-hidden="true"></p>
+                    <div class="bd-film-end"><DomeMark /><b>Outpost</b><span>Leave the light on.</span></div>
+                    <button type="button" aria-label="Pause the film"><Pause size={18} /><Play size={18} /></button>
+                </div>
+                <p class="bd-under">Eighteen seconds, drawn live from the same renders as the homepage. The story is one night: the door comes on, the work goes out, the red light asks, and the sun comes up.</p>
+            </section>
+
+            <section aria-labelledby="campaign">
+                <h2 id="campaign">Campaign</h2>
+                <div class="bd-posters">
+                    <figure><div class="bd-poster is-dusk"><img src={still('still-dusk')} alt="" loading="lazy" /><i class="op-grain"></i><div class="bd-copy"><h3>Orbit has landed.</h3><p>Same app, new name.</p></div><span class="bd-sign"><DomeMark />Outpost</span></div><figcaption><b>The rename.</b> It explains the new name to people who already use Orbit.</figcaption></figure>
+                    <figure><div class="bd-poster"><img src={still('still-night')} alt="" loading="lazy" /><i class="op-grain"></i><div class="bd-copy"><h3>Leave the light on.</h3><p>Hand off work tonight. Review it tomorrow.</p></div><span class="bd-sign"><DomeMark />Outpost</span></div><figcaption><b>The main line.</b> It leads the homepage, the film, and launch day.</figcaption></figure>
+                    <figure><div class="bd-poster is-red"><img src={still('still-red')} alt="" loading="lazy" /><i class="op-grain"></i><div class="bd-copy"><h3>It knocks before it ships.</h3><p>You approve the push. Or you don’t.</p></div><span class="bd-sign"><DomeMark />Outpost</span></div><figcaption><b>Control.</b> For anyone nervous about agents working alone.</figcaption></figure>
+                    <figure><div class="bd-poster is-cut"><img src={still('still-cutaway')} alt="" loading="lazy" /><i class="op-grain"></i><div class="bd-copy"><h3>Every model. One base.</h3><p>Claude, ChatGPT, Gemini, and OpenRouter.</p></div><span class="bd-sign"><DomeMark />Outpost</span></div><figcaption><b>Features.</b> Each room gets its own post, using its own light.</figcaption></figure>
+                </div>
+                <figure class="bd-share">
+                    <div><img src={still('still-dawn')} alt="" loading="lazy" /><i class="op-grain"></i><b><DomeMark />Outpost</b><h3>Your agents worked<br />the night shift.</h3></div>
+                    <figcaption><b>Link preview.</b> The image people see when the site is shared.</figcaption>
+                </figure>
+            </section>
+        </main>
+    </body>
+</html>
+<script>
+    import { runFilm } from './film';
+    runFilm(document.querySelector('[data-film]')!);
+</script>

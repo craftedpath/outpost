@@ -1,0 +1,40 @@
+node_modules/
+dist/
+
+.DS_Store
+*.log
+
+.env
+.env.*
+!.env.example
+
+coverage/
+.vite/
+build/cua/
+
+release/
+*.dmg
+*.zip
+
+# Playwright MCP session dumps from local Browser Use runs.
+.playwright-mcp/
+
+# Personal working notes stay local.
+notes.md
+
+build/browser-harness/
+
+# Local Wrangler state.
+relay-worker/.wrangler/
+update-worker/.wrangler/
+build/devicecheck/
+promo/
+
+# QA pages, their tests, ui:score tooling and runs, and design QA notes. Local only.
+/__qa/
+.canvas-eval/
+
+# Local benchmark results and screenshots.
+/.benchmark/
+electron/computers/chrome-extension/sidepanel/
+electron/computers/chrome-extension/pairing.json

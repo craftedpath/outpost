@@ -1,0 +1,75 @@
+/* The Images page from the sidebar's pages (`ImagesPage.jsx`). It fills the content card like the Canvases page. */
+/* Same column and header band as the Canvases page; the title sits in the shell titlebar. */
+.images-page { position: relative; grid-area: 1 / 1 / -1; scroll-padding-top: var(--header-height); min-width: 0; min-height: 0; overflow-y: auto; padding: calc(var(--header-height) + 22px) max(20px, calc((100% - var(--content-width)) / 2)) 40px; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+
+.images-page__total { flex: none; color: var(--quiet); font-size: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.images-page__search { flex: 0 1 180px; min-width: 120px; }
+
+.images-page__toolbar { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; }
+.images-page__chips { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px; }
+.images-page__toolbar > .popup-menu { flex: none; width: auto; }
+.images-page__chips button { min-height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 0; border-radius: var(--radius-control); color: var(--muted); background: transparent; font-size: var(--text-secondary); font-weight: var(--weight-medium); cursor: pointer; }
+.images-page__chips button span { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.images-page__chips button:hover { color: var(--ink); }
+.images-page__chips button:focus-visible { outline: 1px solid var(--ring); outline-offset: 2px; }
+.images-page__chips button.is-selected { color: var(--ink); background: var(--surface-hover); }
+.images-page__chips button.is-selected span { color: var(--muted); }
+.images-page__sort { flex: none; min-height: 26px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border: 0; border-radius: var(--radius-control); color: var(--muted); background: transparent; font-size: var(--text-secondary); font-weight: var(--weight-medium); cursor: pointer; }
+.images-page__sort:hover, .popup-menu.is-open .images-page__sort { color: var(--ink); background: var(--surface-hover); }
+.images-page__sort:focus-visible { outline: 1px solid var(--ring); outline-offset: 2px; }
+
+.images-page__notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--fill-quiet); }
+.images-page__notice p { margin: 0; max-width: 560px; color: var(--ink-soft); font-size: var(--text-secondary); line-height: 1.5; }
+.images-page__notice .ow-button { flex: none; gap: 6px; }
+
+.images-page__group + .images-page__group { margin-top: 26px; }
+.images-page__group h2 { margin: 0 0 10px; color: var(--muted); font-size: var(--text-caption); font-weight: var(--weight-semibold); letter-spacing: .02em; }
+.images-page__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px 12px; }
+
+.images-page__tile { position: relative; min-width: 0; }
+.images-page__open { width: 100%; min-width: 0; display: grid; gap: 7px; padding: 0; border: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
+.images-page__thumb { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.images-page__thumb img { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform var(--resize-dur, .2s) var(--ease-smooth-out, ease-out), opacity .15s ease-out; }
+.images-page__tile:hover .images-page__thumb img { transform: scale(1.025); }
+.images-page__open:focus-visible { outline: none; }
+.images-page__open:focus-visible .images-page__thumb { outline: 2px solid var(--ring); outline-offset: 2px; }
+.images-page__tile.is-unused .images-page__thumb img { opacity: .5; }
+.images-page__tile.is-selected .images-page__thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.images-page__source { position: absolute; top: 7px; left: 7px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: var(--radius-control); color: #fff; background: rgb(0 0 0 / .55); backdrop-filter: blur(6px); }
+/* The select check: hidden until the tile is hovered or focused, then shown on every tile once a selection starts. One ring in whichever of white or near-black contrasts with the pixels under it (data-check-tone). Selected fills it. */
+.images-page__tile { --check-color: rgb(255 255 255 / .8); --check-fill: #fff; --check-ink: #111; }
+.images-page__tile[data-check-tone="dark"] { --check-color: rgb(17 17 17 / .6); --check-fill: rgb(17 17 17 / .85); --check-ink: #fff; }
+.images-page__check { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 1.5px solid var(--check-color); border-radius: 50%; color: var(--check-ink); background: transparent; opacity: 0; cursor: pointer; transition: opacity var(--control-dur, .12s) var(--ease-smooth-out, ease-out), background var(--control-dur, .12s) var(--ease-smooth-out, ease-out); }
+.images-page__tile.is-selected .images-page__check { border-color: var(--check-fill); background: var(--check-fill); }
+.images-page__tile:hover .images-page__check, .images-page__check:focus-visible, .images-page__grid.is-selecting .images-page__check { opacity: 1; }
+.images-page__check:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.images-page__caption { min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: var(--text-caption); }
+.images-page__where { min-width: 0; overflow: hidden; color: var(--ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.images-page__tile.is-unused .images-page__where { color: var(--muted); font-style: italic; }
+.images-page__size { flex: none; color: var(--quiet); font-variant-numeric: tabular-nums; }
+
+.images-page__empty { margin: 40px 0; color: var(--muted); font-size: var(--text-label); text-align: center; }
+/* The blank page matches the Schedules blank state: a quiet icon, a title, and one line, centered. */
+.images-page.is-blank { display: flex; flex-direction: column; padding-top: var(--header-height); padding-bottom: 0; }
+.images-page__blank { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: var(--header-height); text-align: center; color: var(--muted); }
+.images-page__blank > svg { margin-bottom: 13px; color: var(--quiet); }
+.images-page__blank strong { color: var(--ink-soft); font-size: var(--text-title); font-weight: var(--weight-semibold); }
+.images-page__blank p { max-width: 390px; margin: 6px 0 0; font-size: var(--text-body); line-height: 1.55; }
+
+/* Sticky offsets count from inside the page's 40px bottom padding; this leaves 24px to the window edge. */
+.images-page__bulk { --popup-radius: 999px; position: sticky; bottom: -16px; z-index: 5; width: max-content; max-width: 100%; display: flex; align-items: center; gap: 10px; margin: 28px auto 0; padding: 8px 8px 8px 16px; font-size: var(--text-secondary); }
+.images-page__bulk .ow-button { gap: 6px; }
+
+/* The shared lightbox hides the thumbnail it zoomed out of, as threads do. */
+.images-page__tile.is-lifted .images-page__thumb img { visibility: hidden; }
+
+/* The app's confirmation and toast, raised over the shared lightbox (z-index 1100). */
+.images-page__raised.teammate-delete-backdrop, .images-page__raised.app-toast { z-index: 1200; }
+.images-page__confirm { width: min(400px, calc(100vw - 36px)); }
+.images-page__confirm-chats { margin: 10px 0 0; padding: 0 0 0 16px; color: var(--ink-soft); font-size: var(--text-compact); line-height: 1.6; }
+.images-page__placeholder { max-width: 100%; display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; padding: 7px 10px; overflow: hidden; border-radius: var(--radius-md); color: var(--muted); background: var(--fill-quiet); font-size: var(--text-compact); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Development only: the Debug preview menu in the header, outlined so it never reads as product UI. */
+.images-page__debug { box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--radius); }

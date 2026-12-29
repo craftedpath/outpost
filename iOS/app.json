@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Orbit",
+    "slug": "orbit-remote",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "orbit",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0c0c0c",
+    "ios": {
+      "bundleIdentifier": "com.orbit.remote",
+      "buildNumber": "2",
+      "supportsTablet": true,
+      "icon": "./assets/images/icon.png",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Outpost uses the camera to scan the pairing code on your Mac.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Outpost uses the camera to scan the pairing code on your Mac.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0c0c0c",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      "expo-font",
+      "./plugins/with-scene-lifecycle",
+      "./plugins/with-phone"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

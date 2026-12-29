@@ -1,0 +1,112 @@
+/* The homepage. Every scene is the same station, lit differently. */
+.op-view { position: sticky; top: 0; height: 100svh; overflow: clip; isolation: isolate; background: var(--outpost-bg); }
+.op-view > canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.op-shade { position: absolute; inset: auto 0 0; height: 14svh; z-index: 2; background: linear-gradient(transparent, rgb(5 5 5 / 0.86)); pointer-events: none; }
+/* The still picture, for browsers without scripts or WebGL 2. Lighten hides its black edge. */
+.op-flat { display: none; mix-blend-mode: lighten; }
+.is-flat .op-flat { display: block; }
+.is-flat canvas { display: none; }
+
+/* Hero. --lift keeps the station's roofs under the download button on squarer screens. */
+.op-view.is-tall { --lift: max(4.5vw, 22.4svh + 118px - 16.5vw); position: relative; height: calc(100vw / 0.98 + var(--lift) + 28px); }
+.op-intro { position: absolute; z-index: 4; top: clamp(112px, 16svh, 190px); left: var(--gutter); pointer-events: none; }
+.op-intro > * { pointer-events: auto; }
+.op-intro h1 { font-size: clamp(52px, min(8.1vw, 14.6svh), 150px); }
+.op-intro > p { max-width: 31em; margin-top: 3svh; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.55; text-wrap: balance; color: var(--outpost-ink-soft); }
+.op-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 3.4svh; font-size: 14px; color: var(--outpost-ink-soft); }
+.op-base { position: absolute; top: var(--lift); left: 0; width: 100%; aspect-ratio: 0.98; }
+.op-base .op-flat { width: 100%; height: 100%; }
+.op-room { position: absolute; z-index: 3; }
+.op-room p { position: absolute; top: 100%; left: 0; display: flex; align-items: baseline; gap: 12px; padding: 1.25vw 0.4vw 0; white-space: nowrap; }
+.op-room strong { font-size: clamp(14px, 1.25vw, 20px); font-weight: 660; font-stretch: 110%; letter-spacing: -0.02em; }
+.op-room span { font-size: clamp(12px, 1vw, 15px); color: var(--outpost-ink-soft); }
+
+/* One night */
+.op-stage, .op-dawn { position: relative; }
+.op-stage .op-flat { position: absolute; bottom: 0; right: 0; width: max(100%, 160svh); max-width: none; }
+.op-door { position: absolute; top: 0; left: 0; z-index: 3; cursor: pointer; border-radius: 40% 40% 0 0; }
+.op-tale { position: absolute; z-index: 4; top: clamp(84px, 12svh, 130px); left: var(--gutter); width: min(52vw, 92svh, 940px); }
+.op-lines { display: grid; }
+.op-lines > div { grid-area: 1 / 1; opacity: 0; transform: translateY(14px); transition: opacity 0.22s, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.op-lines > div[data-on='true'] { opacity: 1; transform: none; transition-delay: 0.14s; }
+.op-lines h2 { font-size: clamp(32px, min(3.7vw, 6.6svh), 60px); }
+.op-lines p { max-width: 35em; margin-top: 1.8svh; font-size: clamp(15px, 1.15vw, 17px); line-height: 1.55; color: var(--outpost-ink-soft); }
+.op-window { position: relative; margin-top: 3.4svh; font-family: var(--outpost-font); }
+.op-fit { position: absolute; width: 1000px; height: 452px; transform-origin: 0 0; }
+.op-window .nx-app::after { content: ''; position: absolute; inset: 0; z-index: 5; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--signal); opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+.is-asking .nx-app::after { opacity: 0.6; }
+.op-tabs { position: absolute; z-index: 4; inset: auto var(--gutter) 2.4svh; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.op-tabs button { position: relative; min-height: 46px; font-size: 14px; font-weight: 600; text-align: left; color: var(--outpost-ink-soft); cursor: pointer; }
+.op-tabs button::before, .op-tabs i { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: rgb(255 250 240 / 0.22); }
+.op-tabs i { background: var(--outpost-ink); transform-origin: 0 0; }
+.op-tabs button:hover, .op-tabs [aria-current] { color: #fff; }
+/* Reduced motion: one picture, then the four hours laid out below it. */
+.is-still .op-view { position: relative; height: 72svh; }
+.is-still :is(.op-tale, .op-tabs) { display: none; }
+.op-still-beat { padding: 10svh var(--gutter) 0; }
+.op-still-beat h2 { font-size: clamp(32px, 4vw, 64px); }
+.op-still-beat > p { max-width: 35em; margin-top: 16px; font-size: 17px; line-height: 1.55; color: var(--outpost-ink-soft); }
+.op-still-app { max-width: 1000px; height: 452px; margin-top: 32px; font-family: var(--outpost-font); }
+
+/* Plain sections */
+.op-plain { padding: 19svh var(--gutter) 0; }
+.op-plain h2 { max-width: 11em; font-size: clamp(44px, 7.4vw, 132px); }
+.op-plain > p { max-width: 34em; margin-top: 4svh; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.55; color: var(--outpost-ink-soft); }
+.op-marks { display: flex; flex-wrap: wrap; gap: 24px 5vw; margin-top: 8svh; }
+.op-marks li { display: flex; align-items: center; gap: 14px; font-size: clamp(18px, 1.9vw, 28px); font-weight: 620; font-stretch: 108%; letter-spacing: -0.03em; }
+.op-marks :is(img, svg) { width: 1.5em; height: 1.5em; }
+.op-file { display: flex; align-items: baseline; gap: 32px; margin-top: 8svh; padding-block: 22px; border-block: 1px solid var(--outpost-line); font-size: 16px; color: var(--outpost-ink-soft); }
+.op-file b { font-size: clamp(20px, 2vw, 30px); font-weight: 620; color: var(--outpost-ink); }
+.op-file span:last-child { margin-left: auto; }
+.op-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; margin-top: 5svh; }
+.op-facts dt { font-size: 18px; font-weight: 640; }
+.op-facts dd { max-width: 24em; margin-top: 10px; line-height: 1.6; color: var(--outpost-ink-soft); }
+.op-faq { display: grid; grid-template-columns: 1fr 1.35fr; gap: 6vw; padding-bottom: 17svh; }
+.op-faq h2 { font-size: clamp(38px, 4.4vw, 76px); }
+.op-faq details { border-bottom: 1px solid var(--outpost-line); }
+.op-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 22px; font-size: clamp(17px, 1.35vw, 20px); font-weight: 600; letter-spacing: -0.015em; cursor: pointer; list-style: none; }
+.op-faq summary::-webkit-details-marker { display: none; }
+.op-faq summary svg { flex: none; color: var(--outpost-muted); transition: transform 0.2s; }
+.op-faq summary:hover svg { color: #fff; }
+.op-faq [open] summary svg { transform: rotate(45deg); }
+.op-faq details p { max-width: 38em; padding-bottom: 26px; line-height: 1.6; color: var(--outpost-ink-soft); }
+.is-waiting { opacity: 0; transform: translateY(28px); }
+.is-in { transition: opacity 0.6s, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* Sunrise */
+.op-dawn { height: 210svh; }
+.op-word { position: absolute; z-index: 0; top: 7svh; left: 49.3%; transform: translate(-50%); font-size: 24.5vw; font-weight: 700; font-stretch: 112%; letter-spacing: -0.065em; line-height: 1; white-space: nowrap; }
+.op-dawn .op-shade { height: 30svh; background: linear-gradient(transparent, rgb(5 5 5 / 0.88) 62%); }
+.op-dawn .op-flat { position: absolute; bottom: 0; right: 0; width: max(100%, 160svh); max-width: none; }
+.op-dawn.is-flat { height: 100svh; }
+.is-flat .op-word { display: none; }
+.op-dawn-copy { position: absolute; z-index: 4; inset: auto var(--gutter) 6svh; display: flex; align-items: center; gap: 26px; }
+.op-dawn-copy h2 { margin-right: auto; font-size: clamp(34px, 4.6vw, 76px); }
+.op-dawn-copy > div { display: flex; align-items: center; gap: 14px 26px; }
+.op-dawn-copy small { font-size: 13px; white-space: nowrap; color: var(--outpost-ink-soft); }
+@media (max-width: 1100px) {
+    .op-intro .op-actions span { max-width: 15em; }
+    .op-dawn-copy > div { flex-direction: column-reverse; align-items: end; }
+}
+
+@media (max-width: 800px) {
+    .op-view.is-tall { --lift: max(30svh, 64vw); height: calc(var(--lift) + 158vw); }
+    .op-intro { right: var(--gutter); top: 96px; }
+    .op-intro h1 { font-size: clamp(48px, 14.4vw, 76px); }
+    .op-base { left: -43%; width: 150%; }
+    .op-room span { display: none; }
+    .op-tale { width: auto; right: var(--gutter); top: 84px; }
+    .op-tabs { gap: 8px; }
+    .op-tabs button { font-size: 13px; }
+    .op-still-app { height: 500px; }
+    .op-plain { padding-top: 15svh; }
+    .op-file { flex-wrap: wrap; gap: 10px 20px; }
+    .op-file span:last-child { margin-left: 0; }
+    .op-facts, .op-faq { grid-template-columns: 1fr; gap: 28px; }
+    .op-dawn-copy { inset: 25svh var(--gutter) auto; flex-wrap: wrap; gap: 16px 20px; }
+    .op-dawn-copy h2 { width: 100%; }
+    .op-dawn-copy > div { align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .op-dawn { height: 100svh; }
+}

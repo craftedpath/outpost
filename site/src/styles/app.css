@@ -1,0 +1,127 @@
+/* What every page shares: type, color tokens, header, button and footer. */
+@import 'tailwindcss';
+
+@font-face {
+    font-family: 'Mona Sans';
+    src: url(./mona-sans.woff2) format('woff2-variations');
+    font-weight: 200 900;
+    font-stretch: 75% 125%;
+    font-display: swap;
+}
+@theme {
+    --font-sans: 'Mona Sans', ui-sans-serif, system-ui, sans-serif;
+}
+@layer base {
+    * {
+        scrollbar-color: rgb(241 240 236 / 0.24) transparent;
+        scrollbar-width: thin;
+    }
+    ::selection { background: #f1f0ec; color: #050505; }
+    .outpost-home :where(h1, h2) {
+        margin: 0;
+        font-stretch: 116%;
+        font-weight: 640;
+        letter-spacing: -0.045em;
+        line-height: 0.96;
+        text-wrap: balance;
+    }
+    .outpost-home :where(p, li, dd) { text-wrap: pretty; }
+}
+
+.outpost-home {
+    --outpost-bg: #050505;
+    --outpost-frame: #181918;
+    --outpost-sidebar: #121312;
+    --outpost-surface: #070808;
+    --outpost-raised: #222321;
+    --outpost-popup: #20211f;
+    --outpost-ink: #f1f0ec;
+    --outpost-ink-soft: #bdbbb5;
+    --outpost-muted: #8b8983;
+    --outpost-quiet: #5f5f59;
+    --outpost-line: rgb(255 250 240 / 0.12);
+    --outpost-success: #55c7a2;
+    --outpost-danger: #ef725f;
+    /* An agent needs an answer. Used for nothing else. */
+    --signal: #ff4a2e;
+    /* The app's own font, for the app window. */
+    --outpost-font: 'Manrope', ui-sans-serif, sans-serif;
+    --gutter: max(4.4vw, (100vw - 1560px) / 2);
+    background: var(--outpost-bg);
+    color: var(--outpost-ink);
+}
+.outpost-home :focus-visible { outline: 2px solid var(--outpost-ink); outline-offset: 4px; }
+
+.op-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 88px;
+    padding-inline: var(--gutter);
+    font-size: 14px;
+    font-weight: 560;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.op-header::before { content: ''; position: absolute; inset: 0 0 16px; z-index: -1; background: rgb(5 5 5 / 0.94); opacity: 0; transition: opacity 0.25s; }
+.op-header.is-solid::before { opacity: 1; }
+.op-header.is-solid > * { translate: 0 -8px; }
+.op-header.is-solid > nav { translate: -50% -8px; }
+.op-header.is-away:not(:focus-within) { transform: translateY(-100%); }
+.op-header.is-plain { position: relative; }
+.op-header nav { position: absolute; left: 50%; display: flex; gap: 34px; translate: -50%; color: var(--outpost-ink-soft); }
+.op-header nav a { display: flex; align-items: center; min-height: 44px; }
+.op-header nav a:hover { color: #fff; }
+.op-brand { display: flex; align-items: center; gap: 11px; min-height: 44px; font-size: 21px; font-weight: 660; font-stretch: 114%; letter-spacing: -0.035em; }
+.op-brand svg { width: 28px; height: 28px; }
+
+/* The logo, drawn by desktop/src/DomeMark.jsx. These rules follow desktop/src/styles.css. */
+.dome-mark { flex: none; display: block; }
+.dome-mark__dome { opacity: 0.46; }
+.dome-mark.is-working .dome-mark__dome { animation: dome-mark-dome 3000ms cubic-bezier(0.333, 0, 0.667, 1) infinite; }
+.dome-mark.is-working .dome-mark__door { opacity: 0.06; animation: dome-mark-door 3000ms cubic-bezier(0.333, 0, 0.667, 1) infinite; }
+@keyframes dome-mark-dome { 0%, 48%, 100% { opacity: 0.46; } 12% { opacity: 1; } }
+@keyframes dome-mark-door { 0%, 88%, 100% { opacity: 0.06; } 9%, 64% { opacity: 1; } }
+
+.op-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding-inline: 18px;
+    border-radius: 9px;
+    background: rgb(255 250 240 / 0.13);
+    color: var(--outpost-ink);
+    font-size: 14px;
+    font-weight: 620;
+    white-space: nowrap;
+}
+.op-button:hover { background: rgb(255 250 240 / 0.22); }
+.op-button.is-large { min-height: 52px; padding-inline: 24px; background: var(--outpost-ink); color: #0a0a0a; font-size: 15px; }
+.op-button.is-large:hover { background: #fff; }
+
+.op-stars { position: absolute; inset: -20px -20px -200px; background: url(/scene/stars.webp) center top / auto 840px; filter: grayscale(1); opacity: 0.3; pointer-events: none; }
+.op-stars.is-near { background-position: 22% 40%; scale: -1 1; opacity: 0.46; }
+
+.op-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 20px var(--gutter) 28px; border-top: 1px solid var(--outpost-line); font-size: 14px; color: var(--outpost-ink-soft); }
+.op-foot span { margin-right: auto; }
+.op-foot a { display: flex; align-items: center; min-height: 44px; }
+.op-foot a:hover { color: #fff; }
+
+.op-lost { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100svh; overflow: clip; }
+.op-lost .op-stars { z-index: -1; }
+.op-lost main { flex: 1; display: grid; align-content: center; justify-items: start; padding: 40px var(--gutter) 12svh; }
+.op-lost h1 { font-size: clamp(48px, 9vw, 150px); }
+.op-lost p { margin: 28px 0 32px; font-size: 18px; color: var(--outpost-ink-soft); }
+
+@media (max-width: 800px) {
+    .op-header { height: 72px; }
+    .op-header nav { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .op-header, .op-header::before { transition: none; }
+    .dome-mark.is-working :is(.dome-mark__dome, .dome-mark__door) { animation: none; }
+    .dome-mark.is-working .dome-mark__door { opacity: 1; }
+}

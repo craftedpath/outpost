@@ -1,0 +1,72 @@
+.browser-groups {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.browser-groups .code-pane-tabs { flex: 0 1 auto; }
+.browser-group, .browser-group__head, .browser-group__head button {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: var(--radius);
+}
+.browser-group {
+  flex: 0 1 auto;
+  min-width: min-content;
+  gap: 4px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--group-color) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--group-color) 24%, transparent);
+}
+.browser-group.is-folded { background: transparent; padding: 0; box-shadow: none; }
+.browser-group.is-folded.has-selection { box-shadow: inset 0 0 0 1px var(--group-color); }
+.browser-group__head {
+  color: var(--surface-base);
+  background: var(--group-color);
+}
+.browser-group.is-folded .browser-group__head {
+  color: var(--group-color);
+  background: color-mix(in srgb, var(--group-color) 12%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .browser-group__head {
+    transition: background-color 160ms var(--tabs-ease), color 160ms var(--tabs-ease);
+  }
+}
+.browser-group__head button {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  padding: 0 5px;
+  height: 30px;
+  cursor: pointer;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+.browser-group__head .browser-group__toggle { gap: 5px; padding-inline: 5px 4px; }
+.browser-group__count {
+  min-width: 18px;
+  padding-inline: 4px;
+  line-height: 20px;
+  text-align: center;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.browser-group__name { max-width: 15ch; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.browser-group__head button:hover { background: var(--fill); }
+.browser-group__head button:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+.browser-group__head .popup-menu { width: auto; }
+.browser-group__head input {
+  width: 16ch;
+  color: var(--ink);
+  background: var(--surface-input);
+  border: 0;
+  border-radius: var(--radius);
+  padding: 5px;
+  font-size: var(--text-body);
+}
