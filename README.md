@@ -1,6 +1,10 @@
 # Outpost
 
-Outpost is a local-first macOS desktop workspace for AI agents, projects, todos, codebases, built-in browser control, and interactive canvases. Everything runs locally on your machine with no Outpost account or hosted backend.
+[Outpost](https://outpost.computer/) is a local-first AI workspace for Mac.
+Give Outpost a Todo, choose your model, and review the work in the same place.
+Your projects and chat history live on your Mac. No Outpost account required.
+
+![Outpost showing a morning briefing with a code update and a weekly sales chart for the sample Harbor Coffee project](docs/outpost.webp)
 
 ## Architecture
 
