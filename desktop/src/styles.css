@@ -588,6 +588,14 @@ body {
 }
 .outpost-setup__link:hover,
 .outpost-setup__link:focus-visible { color: var(--ink); }
+.outpost-setup__legal {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-body);
+  line-height: 1.45;
+  text-align: center;
+}
+.outpost-setup__legal .outpost-setup__link { color: var(--ink); }
 .outpost-setup__form {
   display: grid;
   gap: 14px;
@@ -1353,6 +1361,11 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 .cloud-merge-warning { width: min(420px, calc(100vw - 36px)); }
 .cloud-merge-warning__files { margin: 10px 0 0; padding: 0; list-style: none; color: var(--ink-soft); font-size: var(--text-compact); line-height: 1.6; }
 .cloud-merge-warning__files li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.terms-notice { width: min(420px, calc(100vw - 36px)); }
+.terms-notice:focus { outline: none; }
+.terms-notice p + p { margin-top: 10px; }
+.terms-notice__link { border: 0; padding: 0; color: var(--ink); background: transparent; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .workspace { min-width: 0; min-height: 0; height: 100%; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--header-height) minmax(0, 1fr); background: var(--surface); overflow: hidden; container-type: inline-size; container-name: workspace; }
 .workspace.is-empty { grid-template-rows: minmax(0, 1fr); }
@@ -3359,43 +3372,29 @@ dialog.image-lightbox::backdrop, .image-lightbox:not(.is-shown) { background: tr
 .composer-queue__item .popup-menu { position: relative; }
 .composer-queue__popup { width: 160px; }
 .composer-queue__icon:disabled { opacity: .35; cursor: default; }
-/* Tabs on the composer's top edge, right-aligned: the goal, then Git. Each keeps its own shade so they read as two tabs, and both tuck under the composer like .code-git-strip. */
-/* The left inset keeps the goal tab on the composer's straight top edge, clear of its 24px corner. */
-/* The row paints above its z-index: -1 tabs, so it passes the pointer through to them. */
-.composer-tabs { display: flex; align-items: flex-end; justify-content: flex-end; min-width: 0; padding-left: 24px; pointer-events: none; }
+/* Keep the Git tab on the right. The activity line uses the remaining space. */
+.composer-tabs { display: flex; align-items: flex-end; justify-content: flex-end; gap: 12px; min-width: 0; pointer-events: none; }
+.composer-tabs:empty { display: none; }
 .composer-tabs > * { pointer-events: auto; }
 .composer-tabs > .code-git-strip { flex: none; }
-.composer-goal { --goal-tab-fill: color-mix(in srgb, var(--surface-popup) 72%, var(--surface)); position: relative; z-index: -1; min-width: 0; max-width: min(100%, 520px); display: grid; margin-bottom: -32px; padding: 4px 6px 26px 10px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--goal-tab-fill); font-size: var(--text-caption); }
-/* Beside Git, the goal runs under Git's rounded corner so the darker Git tab sits in front of it. */
-.composer-tabs > .composer-goal:has(+ .code-git-strip) { margin-right: -14px; padding-right: 20px; border-top-right-radius: 0; }
-.composer-goal::before { content: ""; position: absolute; right: 100%; bottom: 24px; width: 14px; height: 14px; background: radial-gradient(circle at 0 0, transparent 13.5px, var(--goal-tab-fill) 14px); }
-.composer-goal__row { min-height: 22px; display: grid; grid-template-columns: 14px auto minmax(0,1fr) auto auto; align-items: center; gap: 6px; }
-.composer-goal__icon { color: var(--muted); }
-.composer-goal.is-working .composer-goal__icon { animation: composer-goal-pulse 1.6s var(--ease-smooth-out) infinite; }
-.composer-goal.is-met .composer-goal__icon { color: var(--success); }
-.composer-goal.is-cleared .composer-goal__icon { color: var(--quiet); }
-.composer-goal__headline { color: var(--ink-soft); font-weight: var(--weight-medium); white-space: nowrap; }
-/* A long goal truncates early; the full text is in the tooltip and the user's own /goal message. */
-.composer-goal__condition { min-width: 0; max-width: 240px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.composer-goal.is-cleared .composer-goal__headline { color: var(--muted); }
-.composer-goal.is-cleared .composer-goal__condition { color: var(--quiet); }
-.composer-goal__detail { color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* The tab is right-aligned, so its action takes room on the right and pushes the goal left.
-   A met or cleared goal always shows its X. An open goal opens room for Clear on hover or focus, like Pin and Archive on sidebar threads. */
-.composer-goal__actions { display: flex; align-items: center; justify-content: flex-end; width: 22px; overflow: hidden; }
-.composer-goal.is-active .composer-goal__actions { width: 0; margin-left: -6px; transition: width var(--control-dur) var(--ease-smooth-out), margin-left var(--control-dur) var(--ease-smooth-out); }
-.composer-goal.is-active:hover .composer-goal__actions, .composer-goal.is-active:focus-within .composer-goal__actions { width: 44px; margin-left: 0; }
-@media (hover: none) { .composer-goal.is-active .composer-goal__actions { width: 44px; margin-left: 0; } }
-@media (prefers-reduced-motion: reduce) { .composer-goal.is-active .composer-goal__actions { transition: none; } }
-.composer-goal__action { height: 22px; padding: 0 8px; border-radius: 999px; color: var(--muted); background: transparent; font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
-.composer-goal__icon-button { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 999px; color: var(--muted); background: transparent; cursor: pointer; }
-.composer-goal__action:hover, .composer-goal__action:focus-visible, .composer-goal__icon-button:hover, .composer-goal__icon-button:focus-visible { color: var(--ink); background: var(--fill); outline: none; }
-@keyframes composer-goal-pulse { 50% { opacity: .4; } }
-/* The tabs never pass the composer: as the dock narrows the check count goes first, then the words (the tab's tooltip keeps the goal); the condition truncates in between. */
-@container composer-dock (max-width: 560px) { .composer-goal__detail { display: none; } .composer-goal__row { grid-template-columns: 14px auto minmax(0,1fr) auto; } }
-/* At its narrowest the tab is only the icon, so Clear stays open beside it instead of waiting for hover. */
-@container composer-dock (max-width: 340px) { .composer-goal__headline, .composer-goal__condition { display: none; } .composer-goal__row { grid-template-columns: 14px auto; } .composer-goal.is-active .composer-goal__actions { width: 44px; margin-left: 0; } }
-@media (prefers-reduced-motion: reduce) { .composer-goal.is-working .composer-goal__icon { animation: none; } }
+.run-marker { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 0 6px 2px; color: var(--ink-soft); font-size: var(--text-label); font-weight: var(--weight-medium); white-space: nowrap; }
+.run-marker svg { flex: none; }
+.run-marker .dome-mark { width: 15px; height: 15px; color: var(--success); }
+.run-marker__badge { display: flex; align-items: center; gap: 6px; padding: 4px 9px; margin-right: 4px; background: var(--fill); color: var(--ink); font-weight: var(--weight-semibold); border-radius: var(--radius); }
+.run-marker__label { overflow: hidden; text-overflow: ellipsis; }
+.run-marker__time { margin-left: auto; color: var(--muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.run-marker button { display: grid; place-items: center; margin-left: auto; padding: 0 6px; height: 24px; background: transparent; border-radius: var(--radius); color: var(--muted); font: inherit; cursor: pointer; }
+.run-marker__time + button { margin-left: 0; }
+.run-marker button:hover, .run-marker button:focus-visible { color: var(--ink); background: var(--fill); }
+@container composer-dock (max-width: 600px) {
+  .composer-tabs:has(.code-git-strip) { flex-wrap: wrap; row-gap: 2px; }
+  .composer-tabs:has(.code-git-strip) .run-marker { flex-basis: 100%; }
+}
+@container composer-dock (max-width: 355px) {
+  .run-marker { gap: 4px; padding-inline: 0; }
+  .run-marker__time { display: none; }
+  .run-marker__time + button { margin-left: auto; }
+}
 .composer-queue__icon:disabled:hover { color: var(--ink-soft); background: transparent; }
 .composer-queue__item.is-editing { grid-template-columns: minmax(0,1fr) auto; align-items: start; background: var(--fill); }
 .composer-queue__input { display: block; width: 100%; max-height: 120px; padding: calc((32px - 1.35em) / 2) 0; overflow-y: auto; resize: none; field-sizing: content; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: var(--text-body); line-height: 1.35; }
@@ -4236,7 +4235,7 @@ dialog.image-lightbox::backdrop, .image-lightbox:not(.is-shown) { background: tr
 .app-setting-row--link { width: 100%; border: 0; border-bottom: 1px solid var(--line); color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .app-setting-row--link > svg { flex: none; color: var(--quiet); }
 .app-setting-row--link:hover > svg, .app-setting-row--link:focus-visible > svg { color: var(--ink); }
-.computer-use-settings__granted { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-body); }
+.app-setting-row > .computer-use-settings__granted { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-body); }
 .computer-use-settings__granted > svg { color: var(--success); }
 .app-setting-row--link:focus-visible { outline: none; border-radius: var(--radius); background: var(--fill-quiet); }
 /* Settings pages follow Settings > Models: open rows, no hairlines between them. */
@@ -4690,6 +4689,11 @@ dialog.image-lightbox::backdrop, .image-lightbox:not(.is-shown) { background: tr
 .memory-entries__row:hover .memory-entries__description { text-decoration: underline; }
 .memory-entries__description { overflow-wrap: anywhere; }
 .memory-entries__meta { color: var(--quiet); font-size: var(--text-meta); }
+.memory-entries__versions { display: grid; gap: 4px; min-width: 0; }
+.memory-entries__versions h4 { margin: 0; color: var(--muted); font-size: var(--text-meta); font-weight: var(--weight-medium); }
+.memory-entries__versions .memory-entries__row[aria-expanded="true"] { border-bottom-color: transparent; }
+.memory-entries__version { display: grid; gap: 10px; justify-items: start; padding: 2px 0 14px; border-bottom: 1px solid var(--line); }
+.memory-entries__version p { max-height: 240px; overflow-y: auto; color: var(--ink-soft); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .memory-entries__options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .memory-entries .memory-entries__pin { min-height: 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .memory-entries__form .ow-input--date > svg { color: var(--muted); opacity: 1; }

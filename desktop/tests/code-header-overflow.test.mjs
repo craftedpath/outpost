@@ -65,7 +65,7 @@ test("the codebase header keeps its … menu at every width, with no Git button"
 
 test("Code chats keep the Git button above the composer at every width", async () => {
   const button = await readFile(new URL("../src/CodeGitButton.jsx", import.meta.url), "utf8");
-  assert.match(app, /\{\(isCodebase\(selected\) \|\| selectedGoal\) && \(\n\s*\/\* Tabs on the composer's top edge: the thread's `\/goal`, then the Git button, which lives above the composer at every width\. Run is in the details card\. \*\//);
+  assert.match(app, /<div className="composer-tabs">\s*<ComposerRunMarker[\s\S]*?<div className="code-git-strip"/, "The activity line and Git controls share the dock");
   assert.match(app, /\{isCodebase\(selected\) && \(\n\s*<div className="code-git-strip" role="group" aria-label="Git">\n\s*<CodeGitButton\n\s*variant="strip"/, "Code chats always get the Git tab, with or without a goal");
   assert.equal(app.match(/<CodeGitButton\n/g)?.length, 1, "one Git button, in the strip");
   assert.match(button, /variant === "strip" \? \{ bottom: window\.innerHeight - rect\.top \+ 6, right \}/, "the strip's menu opens upward");

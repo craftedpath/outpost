@@ -6,6 +6,16 @@ export const MODEL_EFFORTS = [
   { value: "xhigh", label: "Max", detail: "Maximum reasoning for the hardest tasks" },
 ];
 
+export function grokEffortValue(choices = [], effort) {
+  return choices.find(value => value.toLowerCase() === effort)
+    || (effort === "xhigh" ? choices.find(value => value.toLowerCase() === "max") : undefined);
+}
+
+export function modelEffortOptions(model) {
+  if (model?.providerId !== "grok-build") return MODEL_EFFORTS;
+  return MODEL_EFFORTS.filter(option => grokEffortValue(model.efforts, option.value));
+}
+
 export function storedModeModel(providerId, model) {
   const nextProviderId = String(providerId || "").trim();
   const nextModel = String(model || "").trim();

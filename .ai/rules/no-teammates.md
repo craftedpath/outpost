@@ -8,7 +8,7 @@ paths:
 # One agent
 
 ## No teammates
-Outpost is one agent, named Outpost, marked by `workspaceRole: "primary"` in `src/primaryAgent.js`. Do not put teammates back in chrome, copy, settings or prompts, and do not reintroduce the name Orchestrator. User-facing strings say Outpost or agent. Composer `@` is plugins and MCP only and `/` is skills; the command palette has an Agent action and no Teammates group; Routines are a flat list.
+Outpost is one agent, named Outpost, marked by `workspaceRole: "primary"` in `src/primaryAgent.js`. Do not put teammates back in chrome, copy, settings or prompts, and do not reintroduce the name Orchestrator. User-facing strings say Outpost or agent. Composer `@` is plugins and MCP only and `/` is skills plus supported goal commands at the start of a message; the command palette has an Agent action and no Teammates group; Routines are a flat list.
 
 Every run sends `teamworkEnabled: false`; keep that flag threaded through each prompt builder that calls `workspaceToolInstructions`. Hide `create_teammate`, `update_teammate`, `delete_teammate` and the handoff tools (`SINGLE_AGENT_HIDDEN_TOOLS`). Keep `list_teammates` as the catalog of models, skills and MCP servers. Keep `dropExtraWorkTeammates` and the migration of the legacy `orchestrator` role and `orbit-orchestrator` id. Do not rename the internal bot record while it still carries the primary agent and folders.
 

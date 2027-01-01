@@ -1,2 +1,4 @@
 User-agent: *
 Disallow:
+
+Sitemap: https://outpost.computer/sitemap.xml

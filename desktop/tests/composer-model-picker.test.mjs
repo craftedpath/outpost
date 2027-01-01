@@ -79,7 +79,8 @@ test("Fast uses the approved 12px filled bolt without changing the 14px chevron"
 test("Speed only appears when Fast can be selected", () => {
   assert.match(composerPicker, /const showSpeed = Boolean\(selected\) && supportsFast;/);
   assert.match(composerPicker, /\{showSpeed && <button type="button" className=\{pane === "speed"/);
-  assert.match(composerPicker, /const pane = requestedPane === "speed" && !showSpeed \? null : requestedPane;/);
+  assert.match(composerPicker, /const pane = \(requestedPane === "speed" && !showSpeed\) \|\| \(requestedPane === "effort" && !showEffort\) \? null : requestedPane;/);
+  assert.match(composerPicker, /\{showEffort && <button type="button" className=\{pane === "effort"/);
   assert.doesNotMatch(composerPicker, /Not available|speed-note/);
 });
 

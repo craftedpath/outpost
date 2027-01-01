@@ -3,6 +3,7 @@ import antigravity from "./assets/providers/antigravity.svg";
 import claude from "./assets/providers/claude.svg";
 import codex from "./assets/providers/codex.svg";
 import fireworks from "./assets/providers/fireworks.svg";
+import grokBuild from "./assets/providers/grok-build.svg";
 import meta from "./assets/providers/meta.svg";
 import openrouter from "./assets/providers/openrouter.svg";
 
@@ -13,6 +14,7 @@ export const PROVIDER_ICONS = {
   "claude-code": claude,
   google: antigravity,
   "google-antigravity": antigravity,
+  "grok-build": grokBuild,
   meta,
   fireworks,
   openrouter,

@@ -1,6 +1,6 @@
 /**
  * Runs one turn of a cloud thread, on the cloud machine. It uses only Node
- * built-ins, because Outpost copies this single file there.
+ * built-ins and the goal helper Outpost copies alongside this file.
  *
  *   node machine-runner.mjs <turn folder>
  *
@@ -12,6 +12,7 @@
  *   inbox/<n>.json  messages, tool results and Stop, in order
  *   heartbeat       touched by Outpost while it is connected
  */
+import { createCodexGoals } from "./codex-goals.mjs";
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -122,6 +123,7 @@ function runClaude({ start, turnDir, spawnProcess, record, missed, callTool, fin
 
 /** What the Mac draws. Command output deltas and the like would only fill the file. */
 const CODEX_EVENTS = new Set([
+  "thread/goal/updated", "thread/goal/cleared",
   "turn/plan/updated", "turn/completed", "item/agentMessage/delta", "item/reasoning/summaryTextDelta", "item/reasoning/textDelta",
   "item/started", "item/completed", "error",
 ]);
@@ -176,9 +178,15 @@ function runCodex({ start, spawnProcess, write, missed, callTool, askSignIn, fin
   };
   const failed = (error) => close(1, error.message);
 
-  async function startTurn(input) {
+  const goals = createCodexGoals(request, (method, params) => write({ type: "codex", method, params }));
+  async function startTurn({ input, goal, effort }) {
     turnId = "";
-    const result = await request("turn/start", { threadId, input, ...start.turn });
+    goals.beginTurn(threadId, effort);
+    if (goal) {
+      if (!await goals.run(threadId, goal, input)) turnCompleted({ status: "completed" });
+      return;
+    }
+    const result = await request("turn/start", { threadId, input, ...start.turn, ...(effort ? { effort } : {}) });
     turnId ||= result?.turn?.id || "";
     if (stopped) interrupt();
   }
@@ -190,7 +198,7 @@ function runCodex({ start, spawnProcess, write, missed, callTool, askSignIn, fin
   function turnCompleted(turn = {}) {
     turnId = "";
     const next = turn.status === "completed" && !stopped ? queued.shift() : null;
-    if (next) startTurn(next.input).catch(failed);
+    if (next) startTurn(next).catch(failed);
     else close(0);
   }
 
@@ -225,9 +233,13 @@ function runCodex({ start, spawnProcess, write, missed, callTool, askSignIn, fin
     if (method === "account/rateLimits/updated") return write({ type: "codex", method, params });
     // Subagents report under their own thread.
     if (!threadId || params.threadId !== threadId) return;
-    if (method === "turn/started") turnId = params.turn?.id || turnId;
+    if (method === "turn/started") {
+      turnId = params.turn?.id || turnId;
+      if (stopped) interrupt();
+    }
+    goals.observe(method, params);
     if (CODEX_EVENTS.has(method)) write({ type: "codex", method, params });
-    if (method === "turn/completed") turnCompleted(params.turn);
+    if (method === "turn/completed" && (stopped || !goals.continuing(params.turn))) turnCompleted(params.turn);
   });
   codex.stderr.setEncoding("utf8");
   codex.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-8_000); });
@@ -246,13 +258,14 @@ function runCodex({ start, spawnProcess, write, missed, callTool, askSignIn, fin
     threadId = thread.id;
     write({ type: "codex.thread", threadId });
     // A session that could not be picked up needs the chat so far.
-    await startTurn(resumed ? start.message.input : start.message.freshInput || start.message.input);
+    await startTurn({ ...start.message, input: resumed ? start.message.input : start.message.freshInput || start.message.input });
   })().catch(failed);
 
   return {
     send(message) {
       if (!open || stopped) return missed(message);
-      if (message.priority !== "now" || !turnId) return queued.push(message);
+      if (message.priority !== "now" || message.effort || !turnId) return queued.push(message);
+      if (message.goal) return goals.run(threadId, message.goal, message.input).catch(failed);
       request("turn/steer", { threadId, expectedTurnId: turnId, input: message.input }).catch(() => {
         // The turn ended first, so the message starts the next one.
         if (!open) return missed(message);
@@ -261,6 +274,7 @@ function runCodex({ start, spawnProcess, write, missed, callTool, askSignIn, fin
     },
     stop() {
       stopped = true;
+      goals.stop(threadId);
       interrupt();
       setTimeout(() => close(0), KILL_AFTER_MS / 2).unref();
     },

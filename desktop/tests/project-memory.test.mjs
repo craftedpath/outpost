@@ -126,13 +126,16 @@ test("only a new thread asks for memory upkeep, and the note lands beside its ow
   await registry.agentContext(workspaceBinding({ providerId: "orbitos", project }), { upkeep: true });
   assert.deepEqual(calls, [{ recordIds: ["project-acme"], upkeep: true }]);
 
+  await registry.agentContext({}, { topic: "Weekly report filing" });
+  assert.deepEqual(calls[1], { recordIds: [], upkeep: false, query: "Weekly report filing" }, "the memory list is chosen by what the thread is about");
+
   const instructions = workspaceMemoryInstructions({ memory: "- Shared.", upkeep: "Memory upkeep: possible duplicates." }, { records: [{ recordId: "a", title: "Acme", memory: "- Sheet", upkeep: "Memory upkeep: past their end date: dispute." }] });
   assert.match(instructions, /Workspace memory upkeep: possible duplicates\./);
   assert.match(instructions, /Acme: memory upkeep: past their end date: dispute\./);
   assert.doesNotMatch(workspaceMemoryInstructions({ memory: "- Shared." }), /upkeep/i);
 
   const source = await readFile(new URL("../electron/main.mjs", import.meta.url), "utf8");
-  assert.match(source, /agentContext\(request\.workspaceBinding, \{ upkeep: !request\.threadId && !request\.scheduledRun && !request\.internalRelay \}\)/);
+  assert.match(source, /agentContext\(request\.workspaceBinding, \{ upkeep: !request\.threadId && !request\.scheduledRun && !request\.internalRelay, topic: threadTopic\(request\) \}\)/);
 });
 
 test("every model gets Outpost's memory rules, because only Claude Code ships its own", () => {

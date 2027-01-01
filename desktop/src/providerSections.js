@@ -27,6 +27,7 @@ export function providerSectionId(provider) {
 export function providerConnectHint(provider) {
   if (provider?.value === CLAUDE_CODE_PROVIDER.value) return "Uses your Claude Code CLI";
   if (provider?.value === "openai-codex") return "Sign in with ChatGPT";
+  if (provider?.value === "grok-build") return "Sign in with Grok Build";
   if (provider?.requiresConnection) return "Sign in";
   return "";
 }
@@ -64,7 +65,7 @@ export function setupSectionFor(providerId, sections = setupProviderSections()) 
  * user already pays for, and OpenRouter is one account for every model and
  * image model. Antigravity signs in with its own CLI.
  */
-export const DESKTOP_ACCOUNT_IDS = ["openai-codex", "claude-code", "google-antigravity", "openrouter"];
+export const DESKTOP_ACCOUNT_IDS = ["openai-codex", "claude-code", "google-antigravity", "grok-build", "openrouter"];
 
 export function addableAccountIds() {
   return DESKTOP_ACCOUNT_IDS;

@@ -32,7 +32,7 @@ A cloud thread is a thread worktree with `worktree.cloud: true`. Its turns run o
 ## The turn belongs to the machine, not the connection
 - `machine-runner.mjs` starts Claude Code, `codex app-server` or Pi and writes its events to `events.ndjson`. The Mac only follows that file, so a dropped connection or a quit must never stop a turn. Quitting detaches; the next start reattaches from `cloud/runs/<runId>.json`.
 - Outpost tools, MCP servers and the browser run on the Mac and go through the normal permission gate. Only the agent's own file and shell tools run without asking, because the machine holds nothing but this thread.
-- `machine-runner.mjs` runs on the machine without `node_modules`. Import only Node built-ins there.
+- `machine-runner.mjs` runs on the machine without `node_modules`. It may import Node built-ins and the dependency-free `codex-goals.mjs` shipped alongside it in `RUNNER_FILES`.
 
 ## Run location
 - The composer's Local/Cloud picker shows where this thread's run or next message goes. It must read Cloud from the moment of sending, before the worktree exists (`cloudStarts` in `App.jsx`). Keep `threadRunPlace` in step with `shouldStartThreadOnBranch`.

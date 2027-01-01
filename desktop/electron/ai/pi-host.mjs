@@ -31,7 +31,7 @@ export function connectedProviderIds(credentials = [], { hasConfiguredAuth } = {
 export const CATALOG_REVALIDATE_MS = 60 * 60 * 1000;
 
 /** Providers another runtime runs; Pi's catalog and credentials for them are ignored. */
-const NOT_ON_PI = new Set(["openai-codex", "google-antigravity"]);
+const NOT_ON_PI = new Set(["openai-codex", "google-antigravity", "grok-build"]);
 
 export function piProviderStatusShape({
   providerId,

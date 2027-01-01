@@ -248,6 +248,7 @@ contextBridge.exposeInMainWorld("outpost", {
   codexUsage: () => ipcRenderer.invoke("outpost:codex-usage"),
   codexConsumeResetCredit: (request) => ipcRenderer.invoke("outpost:codex-reset-credit", request),
   openRouterUsage: () => ipcRenderer.invoke("outpost:openrouter-usage"),
+  grokUsage: () => ipcRenderer.invoke("outpost:grok-usage"),
   antigravityUsage: () => ipcRenderer.invoke("outpost:antigravity-usage"),
   claudeCodeUsage: () => ipcRenderer.invoke("outpost:claude-code-usage"),
   selectAiModel: (request) => ipcRenderer.invoke("outpost:select-ai-model", request),
@@ -410,6 +411,31 @@ contextBridge.exposeInMainWorld("outpost", {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("outpost:bot-event", listener);
     return () => ipcRenderer.removeListener("outpost:bot-event", listener);
+  },
+  dictationState: () => ipcRenderer.invoke("outpost:dictation-state"),
+  updateDictation: (patch) => ipcRenderer.invoke("outpost:dictation-update", patch),
+  listenForDictation: () => ipcRenderer.invoke("outpost:dictation-listen"),
+  finishDictation: () => ipcRenderer.invoke("outpost:dictation-finish"),
+  cancelDictation: () => ipcRenderer.invoke("outpost:dictation-cancel"),
+  claimDictation: (request) => ipcRenderer.invoke("outpost:dictation-claim", request),
+  previewDictationSound: () => ipcRenderer.invoke("outpost:dictation-preview-sound"),
+  downloadDictation: () => ipcRenderer.invoke("outpost:dictation-download"),
+  allowDictation: (permission) => ipcRenderer.invoke("outpost:dictation-allow", permission),
+  setDictationOpenAtLogin: (open) => ipcRenderer.invoke("outpost:dictation-open-at-login", open),
+  onDictationStatus: (callback) => {
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on("outpost:dictation-status", listener);
+    return () => ipcRenderer.removeListener("outpost:dictation-status", listener);
+  },
+  onDictationEvent: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("outpost:dictation-event", listener);
+    return () => ipcRenderer.removeListener("outpost:dictation-event", listener);
+  },
+  onDictationLevel: (callback) => {
+    const listener = (_event, db) => callback(db);
+    ipcRenderer.on("outpost:dictation-level", listener);
+    return () => ipcRenderer.removeListener("outpost:dictation-level", listener);
   },
   platform: process.platform,
   homeDirectory,

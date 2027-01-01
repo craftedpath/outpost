@@ -85,8 +85,8 @@ export async function runCloudAgent({
   let detached = false;
   let launched = Boolean(attach);
   const send = (command) => (link ? link.send(command) : Boolean(outbox.push(command)));
-  const reportGoalSet = (text) => {
-    const event = engine.goalSet(text);
+  const reportGoalSet = (text, draft) => {
+    const event = engine.goalSet(text, Date.now(), draft);
     if (event) onEvent(event);
   };
   const say = (priority) => (text, images) => {
@@ -163,7 +163,7 @@ export async function runCloudAgent({
       await machine.write(instructionsFile, remote(instructions));
       start = engine.start({ record, cwd: opened.remoteCwd, instructionsFile, instructions: remote(instructions), runtimes, secretEnv, resume, remote });
       start.message.uuid = randomUUID();
-      reportGoalSet(request.prompt);
+      reportGoalSet(request.prompt, request.commandText);
     }
 
     const { remoteRoot } = record;

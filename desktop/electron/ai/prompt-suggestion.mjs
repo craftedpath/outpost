@@ -7,7 +7,7 @@ import {
 import { chatTitleRuntimes } from "../../src/chatTitle.js";
 
 /** Accounts that cannot answer a plain side request: Claude Code keeps its plan for the user's own work, Antigravity has no text API. */
-const NO_SIDE_REQUESTS = new Set(["claude-code", "google-antigravity"]);
+const NO_SIDE_REQUESTS = new Set(["claude-code", "google-antigravity", "grok-build"]);
 
 /**
  * Where a suggestion is asked: the run's own account's cheap title model.

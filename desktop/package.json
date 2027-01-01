@@ -1,6 +1,6 @@
 {
   "name": "outpost",
-  "version": "0.21.5",
+  "version": "0.28.1",
   "description": "An Electron workspace for a persistent AI agent powered by Pi.",
   "author": "Outpost Contributors",
   "license": "MIT",
@@ -11,8 +11,8 @@
     "dev": "node scripts/dev-server.mjs",
     "build": "vite build && npm run build:extension && node scripts/prepare-sites-build.mjs",
     "build:extension": "vite build -c vite.sidepanel.config.mjs",
-    "desktop": "npm run prepare:cua && npm run prepare:browser && npm run build && electron .",
-    "desktop:dev": "npm run prepare:cua && npm run prepare:browser && node scripts/electron-dev.mjs",
+    "desktop": "npm run prepare:cua && npm run prepare:dictation && npm run prepare:browser && npm run build && electron .",
+    "desktop:dev": "npm run prepare:cua && npm run prepare:dictation && npm run prepare:browser && node scripts/electron-dev.mjs",
     "dist:mac": "node scripts/dist-mac.mjs",
     "install:mac": "node scripts/install-mac.mjs",
     "release:mac": "node scripts/release-mac.mjs",
@@ -29,10 +29,12 @@
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "prepare:cua": "node scripts/prepare-cua.mjs",
     "test:cua": "ORBIT_ELECTRON_TESTS=1 node --test tests/cua-service.test.mjs tests/cua-native.test.mjs",
+    "prepare:dictation": "node scripts/prepare-dictation.mjs",
     "prepare:browser": "node scripts/prepare-browser-harness.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.358",
+    "@cursor/sdk": "1.7.0",
     "@earendil-works/pi-coding-agent": "^1.12.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/manrope": "^5.3.0",
@@ -117,6 +119,11 @@
       "category": "public.app-category.productivity",
       "icon": "build/icon.icns",
       "hardenedRuntime": true,
+      "entitlements": "scripts/entitlements.mac.plist",
+      "entitlementsInherit": "scripts/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Outpost listens while you dictate. Speech is turned into text on this Mac."
+      },
       "sign": "./scripts/sign-mac.mjs",
       "notarize": false,
       "target": [
@@ -124,7 +131,8 @@
         "zip"
       ],
       "binaries": [
-        "Contents/Resources/cua/cua-driver"
+        "Contents/Resources/cua/cua-driver",
+        "Contents/Resources/dictation/outpost-dictation"
       ]
     },
     "asarUnpack": [
@@ -132,7 +140,8 @@
       "node_modules/@esbuild/**",
       "node_modules/node-pty/**",
       "node_modules/@trycua/**",
-      "node_modules/@ubjs/**"
+      "node_modules/@ubjs/**",
+      "node_modules/@cursor/sdk-darwin-*/**"
     ],
     "beforePack": "scripts/prepare-desktop.mjs",
     "extraResources": [
@@ -142,6 +151,16 @@
         "filter": [
           "cua-driver",
           "manifest.json"
+        ]
+      },
+      {
+        "from": "build/dictation/darwin-${arch}",
+        "to": "dictation",
+        "filter": [
+          "outpost-dictation",
+          "manifest.json",
+          "TINYASR-LICENSE",
+          "*.wav"
         ]
       },
       {

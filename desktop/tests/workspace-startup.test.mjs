@@ -59,5 +59,5 @@ test("App has no synchronous workspace IPC and prevents saving or editing previe
   const fixtures = app.slice(app.indexOf("function isQaFixtureRoute()"), app.indexOf("function previewAppUpdate()"));
   assert.match(fixtures, /MESSAGE_QUEUE_FIXTURE \|\| LEARNING_REVIEW_FIXTURE/);
   assert.match(fixtures, /ISOLATED_PREVIEW_FIXTURE/, "isolated previews such as speed options and documents never save state");
-  assert.match(app, /inert=\{!hydrated \|\| undefined\}/);
+  assert.match(app, /inert=\{!hydrated \|\| needsTerms \|\| undefined\}/);
 });

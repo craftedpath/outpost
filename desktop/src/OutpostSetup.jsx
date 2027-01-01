@@ -15,6 +15,8 @@ import {
   SETUP_CHOICE_CONFIRM_MS,
   SETUP_CONNECTED_MS,
   SETUP_HANDOFF_MS,
+  PRIVACY_URL,
+  TERMS_URL,
   YES_NO,
   adjacentSetupStep,
   applySetupNotifications,
@@ -368,7 +370,14 @@ export function OutpostSetup({
               mark
               title="Welcome to Outpost."
               copy="Your projects, Todos, and code live on this Mac. Connect an AI account to put Outpost to work."
-            />
+            >
+              <p className="outpost-setup__legal">
+                By choosing Get started or Skip setup, you agree to the{" "}
+                <button type="button" className="outpost-setup__link" onClick={() => openExternal(TERMS_URL)}>Terms of use</button>.
+                {" "}See also the{" "}
+                <button type="button" className="outpost-setup__link" onClick={() => openExternal(PRIVACY_URL)}>Privacy notice</button>.
+              </p>
+            </Question>
           ) : null}
 
           {step === "access" ? (

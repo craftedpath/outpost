@@ -1,8 +1,9 @@
-export const USAGE_CHECK_PROVIDERS = ["claude-code", "openai-codex", "openrouter", "fireworks", "google-antigravity"];
+export const USAGE_CHECK_PROVIDERS = ["claude-code", "openai-codex", "openrouter", "fireworks", "google-antigravity", "grok-build"];
 export const USAGE_CHECK_TTL_MS = 2 * 60 * 1000;
 
 export const USAGE_PROVIDER_LABELS = {
   "google-antigravity": "Antigravity",
+  "grok-build": "Grok Build",
   "claude-code": "Claude Code",
   "openai-codex": "Codex",
   openrouter: "OpenRouter",
@@ -199,7 +200,7 @@ function modelName(model) {
 export function usageRows(providerId, data, { now = Date.now() } = {}) {
   if (!data) return [];
 
-  if (providerId === "google-antigravity") return data.windows.map((window) => limitRow({ ...window, short: window.name, now }));
+  if (providerId === "google-antigravity" || providerId === "grok-build") return data.windows.map((window) => limitRow({ ...window, short: window.name, now }));
 
   if (providerId === "claude-code") {
     if (!data.rateLimitsAvailable) return [];
@@ -304,6 +305,7 @@ export function summarizeUsage(providerId, data, { now = Date.now(), model = nul
     : applicable[0] || rows[0];
   const title = {
     "google-antigravity": "Antigravity quota",
+    "grok-build": "Grok Build usage",
     "claude-code": data.subscriptionType ? `Claude ${planLabel(providerId, data)} plan` : "Claude plan",
     "openai-codex": data.planType ? `Codex ${data.planType} plan` : "Codex plan",
     openrouter: "OpenRouter",
@@ -340,6 +342,7 @@ export function summarizeUsage(providerId, data, { now = Date.now(), model = nul
  * when Outpost runs in a browser tab.
  */
 export async function loadProviderUsage(providerId, { outpost = globalThis.window?.outpost, browserClient, now = Date.now() } = {}) {
+  if (providerId === "grok-build") return outpost ? outpost.grokUsage() : browserClient.grokUsage();
   if (providerId === "google-antigravity") return outpost ? outpost.antigravityUsage() : browserClient.antigravityUsage();
   if (providerId === "claude-code") return outpost ? outpost.claudeCodeUsage() : browserClient.claudeCodeUsage();
   if (providerId === "openai-codex") return outpost ? outpost.codexUsage() : browserClient.codexUsage();

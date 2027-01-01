@@ -12,6 +12,13 @@ The apps were called Orbit until December 2026. Everything a person reads says O
 ## Checking work
 `npm run check` from the root runs the tests and builds for all three parts, the same command CI runs. Pass a part to run only that one, such as `npm run check -- desktop`. To see a change in the running app, follow `.agents/skills/verify/SKILL.md`. Reviews follow `REVIEW.md`.
 
+## Privacy
+Treat every change as public, including comments, decision notes, tests, screenshots and commit messages.
+Describe the behavior and the technical reason for it. Leave out who requested it, personal preferences, private apps, recordings and conversations.
+Use invented examples, `example.com` addresses and paths like `/Users/me`. Never copy real client or project names, account IDs or workspace data into examples.
+Before committing, review the diff and new files for private details and run `node --test desktop/tests/repository-privacy.test.mjs`.
+Keep any extra names to check in Git's local `info/outpost-private-terms` file, one per line. Never add the list to source control.
+
 ## Rules
 Before editing, open `.ai/rules/index.md` and read the rule files whose globs match the paths you will touch. If a rule and the code disagree, trust the code and fix the rule in the same change.
 

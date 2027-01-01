@@ -1,19 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./Button";
 import { CustomSelect } from "./CustomSelect";
 import { Field, Input } from "./Input";
-import { formatSidebarTimestamp } from "./messageTime";
+import { filterMemoryEntries, MEMORY_TYPES, memoryEntryMeta, memoryVersionLabel } from "./memoryList";
 import { MotionToggle } from "./Motion";
 import { SettingRow } from "./SettingsLayout";
 import { getWorkspaceMemory, saveWorkspaceMemory } from "./workspaceProviderClient";
 
-const TYPE_OPTIONS = [
-  { value: "project", label: "Project" },
-  { value: "reference", label: "Reference" },
-  { value: "feedback", label: "Feedback" },
-  { value: "user", label: "About you" },
-];
 const BLANK_DRAFT = { id: "", description: "", type: "project", content: "", pinned: false, expiresOn: "", contentSha256: "" };
+const ROWS_SHOWN = 50;
+const SEARCH_FROM = 10;
+
 /** The Memory box starts at a few lines and grows with its text up to this height, then scrolls. */
 export const MEMORY_CONTENT_MAX_HEIGHT = 360;
 
@@ -26,14 +23,34 @@ export function fitTextareaHeight(element, maxHeight = MEMORY_CONTENT_MAX_HEIGHT
   element.style.overflowY = element.scrollHeight > maxHeight ? "auto" : "hidden";
 }
 
-export function memoryEntryMeta(entry) {
-  const type = TYPE_OPTIONS.find((option) => option.value === entry.type)?.label || "Project";
-  return [
-    entry.pinned ? "Always loaded" : "",
-    type,
-    entry.expiresOn ? `Until ${entry.expiresOn}` : "",
-    entry.updatedAt ? formatSidebarTimestamp(entry.updatedAt) : "",
-  ].filter(Boolean).join(" · ");
+function MemoryVersions({ versions, disabled, onRestore }) {
+  const [shown, setShown] = useState(null);
+  if (!versions.length) return null;
+  return (
+    <section className="memory-entries__versions" aria-labelledby="memory-versions">
+      <h4 id="memory-versions">Earlier versions</h4>
+      <ul className="memory-entries__list">
+        {versions.map((version) => {
+          const { title, detail } = memoryVersionLabel(version);
+          const open = shown === version.revision;
+          return (
+            <li key={version.revision}>
+              <button type="button" className="memory-entries__row" aria-expanded={open} onClick={() => setShown(open ? null : version.revision)}>
+                <span className="memory-entries__description">{title}</span>
+                <span className="memory-entries__meta">{detail}</span>
+              </button>
+              {open ? (
+                <div className="memory-entries__version">
+                  <p>{version.content}</p>
+                  <Button variant="secondary" disabled={disabled} onClick={() => onRestore(version)}>Restore this version</Button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 function scopeEntries(result, recordId) {
@@ -51,12 +68,17 @@ export function MemoryEntries({ providerId = "", recordId = "", connected = true
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   const [draft, setDraft] = useState(null);
+  const [versions, setVersions] = useState([]);
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
   const loadRef = useRef(0);
   const mounted = useRef(false);
   const contentRef = useRef(null);
   const editing = Boolean(draft);
+  const found = useMemo(() => filterMemoryEntries(entries, query), [entries, query]);
+  const rows = showAll ? found : found.slice(0, ROWS_SHOWN);
 
   // Before paint, so the dialog's Close row never shows for a moment beside the form's Cancel and Save.
   useLayoutEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
@@ -99,6 +121,7 @@ export function MemoryEntries({ providerId = "", recordId = "", connected = true
       if (!result?.entry) throw new Error("This memory could not open.");
       const opened = { ...BLANK_DRAFT, ...result.entry, expiresOn: result.entry.expiresOn || "" };
       setDraft({ ...opened, original: opened });
+      setVersions(result.versions || []);
     } catch (openError) {
       if (mounted.current) setError(openError.message || "This memory could not open.");
     }
@@ -155,7 +178,7 @@ export function MemoryEntries({ providerId = "", recordId = "", connected = true
         </Field>
         <div className="memory-entries__options">
           <Field label="Type">
-            <CustomSelect label="Type" variant="plain" value={draft.type} options={TYPE_OPTIONS} onChange={(type) => update({ type })} />
+            <CustomSelect label="Type" variant="plain" value={draft.type} options={MEMORY_TYPES} onChange={(type) => update({ type })} />
           </Field>
           <Field label="Keep until">
             <Input type="date" value={draft.expiresOn} disabled={saving} placeholder="No end date" onChange={(event) => update({ expiresOn: event.target.value })} />
@@ -173,6 +196,7 @@ export function MemoryEntries({ providerId = "", recordId = "", connected = true
           setError("");
           open(draft);
         }}>{confirmReload ? "Discard edits and reload" : "Reload memory"}</Button> : null}
+        {draft.id ? <MemoryVersions key={draft.id} versions={versions} disabled={saving} onRestore={(version) => run(() => saveWorkspaceMemory(providerId, { id: draft.id, contentSha256: draft.contentSha256, restoreRevision: version.revision }))} /> : null}
         <footer className="memory-entries__actions">
           {draft.id ? <Button variant="secondary" className="memory-entries__archive" disabled={saving} onClick={() => run(() => saveWorkspaceMemory(providerId, { id: draft.id, archive: true }))}>Archive</Button> : null}
           <Button variant="ghost" disabled={saving} onClick={() => { setDraft(null); setError(""); }}>Cancel</Button>
@@ -187,9 +211,11 @@ export function MemoryEntries({ providerId = "", recordId = "", connected = true
       {loading && !loaded ? <p role="status">Loading memory...</p> : null}
       {warning ? <p className="memory-entries__warning" role="status">{warning}</p> : null}
       {loaded && !entries.length ? <p className="memory-entries__empty">Nothing remembered yet.</p> : null}
-      {entries.length ? (
+      {entries.length >= SEARCH_FROM ? <Input kind="search" value={query} onChange={(event) => { setQuery(event.target.value); setShowAll(false); }} placeholder="Search memory" aria-label="Search memory" autoComplete="off" /> : null}
+      {entries.length && !found.length ? <p className="memory-entries__empty" role="status">No memory matches "{query.trim()}".</p> : null}
+      {rows.length ? (
         <ul className="memory-entries__list">
-          {entries.map((entry) => (
+          {rows.map((entry) => (
             <li key={entry.id}>
               <button type="button" className="memory-entries__row" onClick={() => open(entry)}>
                 <span className="memory-entries__description">{entry.description}</span>
@@ -199,9 +225,10 @@ export function MemoryEntries({ providerId = "", recordId = "", connected = true
           ))}
         </ul>
       ) : null}
+      {found.length > rows.length ? <Button variant="text" onClick={() => setShowAll(true)}>{`Show ${found.length - rows.length} more`}</Button> : null}
       {error ? <p className="workspace-database-error" role="alert">{error}</p> : null}
       {error && connected ? <Button variant="text" disabled={loading} onClick={load}>Try again</Button> : null}
-      {loaded ? <Button onClick={() => { setWarning(""); setError(""); setDraft({ ...BLANK_DRAFT }); }}>New memory</Button> : null}
+      {loaded ? <Button onClick={() => { setWarning(""); setError(""); setVersions([]); setDraft({ ...BLANK_DRAFT }); }}>New memory</Button> : null}
     </div>
   );
 }

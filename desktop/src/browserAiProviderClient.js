@@ -23,7 +23,7 @@ export function updateClaudeCode() {
 export function configure(providerId, apiKey = "", options = {}) {
   return jsonRequest("/api/ai/configure", {
     method: "POST",
-    body: JSON.stringify({ providerId, apiKey, ...(options.makeDefault === false ? { makeDefault: false } : {}) }),
+    body: JSON.stringify({ providerId, apiKey, ...(options.action && { action: options.action }), ...(options.makeDefault === false ? { makeDefault: false } : {}) }),
   });
 }
 
@@ -44,6 +44,10 @@ export function codexConsumeResetCredit(request) {
 
 export function openRouterUsage() {
   return jsonRequest("/api/ai/openrouter-usage", { method: "POST", body: "{}" });
+}
+
+export function grokUsage() {
+  return jsonRequest("/api/ai/grok-usage", { method: "POST", body: "{}" });
 }
 
 export function antigravityUsage() {

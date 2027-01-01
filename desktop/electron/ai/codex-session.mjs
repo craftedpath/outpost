@@ -3,6 +3,8 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { APP_SLUG, STORE_NAME } from "../../src/appIdentity.js";
+import { goalCommandError, goalCommandText, goalHeadline, parseGoalCommand, supportsPersistent } from "../../src/goalStatus.js";
+import { createCodexGoals } from "../cloud/codex-goals.mjs";
 import { isFolderRun } from "../code/code-mode.mjs";
 import { claudeCodeSkillCatalog, createClaudeCodePermissionGate, skillCatalogInstruction } from "./claude-code-session.mjs";
 import {
@@ -140,6 +142,26 @@ export function codexUserInput(text, images = []) {
   return [{ type: "text", text: String(text || ""), text_elements: [] }, ...codexImageInput(images)];
 }
 
+/** Parse before adding history. Only the user's words belong in a stored goal. */
+export function codexMessage(request, modelOption, remote = (text) => text) {
+  const prompt = String(request.prompt || "").trim();
+  const typed = goalCommandText(prompt, request.commandText);
+  const command = parseGoalCommand(typed, true);
+  const problem = goalCommandError(command, CODEX_PROVIDER_ID, modelOption);
+  if (problem) throw new Error(problem);
+  const persistent = command?.kind === "persistent" || (command?.kind === "set" && supportsPersistent(modelOption));
+  const goal = command && !persistent ? command : null;
+  const text = persistent ? prompt.replace(/^\/\S+\s+/, "") : goal ? prompt.slice(typed.length).trim() : request.prompt;
+  const input = (resuming) => codexUserInput(remote(promptWithHistory({ ...request, prompt: text }, resuming)), request.images)
+    .filter((part) => !goal || part.type !== "text" || part.text);
+  return {
+    input: input(true),
+    ...(request.messages?.length ? { freshInput: input(false) } : {}),
+    ...(persistent ? { effort: "persistent" } : {}),
+    ...(goal ? { goal: goal.condition ? { ...goal, condition: remote(goal.condition) } : goal } : {}),
+  };
+}
+
 function contentText(items = []) {
   return (Array.isArray(items) ? items : []).filter((item) => item?.type === "inputText").map((item) => item.text || "").join("\n");
 }
@@ -240,6 +262,18 @@ export function createCodexEventAdapter({ onEvent = () => {}, toolInfo = () => n
   let usageLimit = null;
   let rateLimits = null;
   let finalText = "";
+  let lastGoal;
+  let goalReplies = 0;
+
+  function reportGoal(goal) {
+    const status = goal?.status === "complete" ? "met" : goal?.status || "cleared";
+    if (lastGoal?.status === status && (!goal || (lastGoal.condition === goal.objective && lastGoal.set_at === goal.createdAt * 1000))) return;
+    lastGoal = goal ? {
+      status, condition: goal.objective, set_at: goal.createdAt * 1000,
+      ended_at: status === "active" ? 0 : goal.updatedAt * 1000 || Date.now(),
+    } : { status };
+    onEvent({ type: "goal", value: lastGoal });
+  }
 
   const text = () => [...utterances.values()].map((entry) => entry.text).filter(Boolean).join("\n\n");
 
@@ -298,6 +332,24 @@ export function createCodexEventAdapter({ onEvent = () => {}, toolInfo = () => n
   return {
     async handle(method, params = {}) {
       switch (method) {
+        case "outpost/turn/mode":
+          onEvent({ type: "run.persistent", since: params.persistent ? params.startedAt : null });
+          return;
+        case "thread/goal/updated":
+          if (params.goal) reportGoal(params.goal);
+          return;
+        case "thread/goal/cleared":
+          reportGoal(null);
+          return;
+        case "outpost/goal/result": {
+          const { kind, goal } = params;
+          reportGoal(goal);
+          if (kind === "show" || (!goal && !params.cleared)) {
+            const summary = goal ? `${goalHeadline(lastGoal)}: ${goal.objective}` : "No goal is set for this Codex thread.";
+            emitText(`goal-${++goalReplies}`, summary, "final");
+          }
+          return;
+        }
         case "turn/plan/updated": {
           const plan = planFromCodex(params);
           if (plan) onEvent(plan);
@@ -445,6 +497,7 @@ export async function runCodexAgent({
 } = {}) {
   if (!client) throw new Error("Codex is not available.");
   if (signal?.aborted) throw new Error("Run stopped");
+  const firstMessage = codexMessage(request, modelOption);
   const cwd = String(workingDirectory || "").trim() || process.cwd();
   const skillDir = join(codexHomeDir(userDataPath), "orbit-skills");
   const skills = await claudeCodeSkillCatalog({ request, cwd, bundledSkillsRoot, skillDir });
@@ -510,7 +563,10 @@ export async function runCodexAgent({
     cwd,
     approvalPolicy: includeBuiltins ? "untrusted" : "never",
     sandbox: !includeBuiltins ? "read-only" : sandboxed ? "workspace-write" : "danger-full-access",
-    config: codexThreadConfig({ sandboxed, builtins: includeBuiltins, nativeImages }),
+    config: {
+      ...codexThreadConfig({ sandboxed, builtins: includeBuiltins, nativeImages }),
+      ...(firstMessage.goal && effort ? { model_reasoning_effort: effort } : {}),
+    },
     developerInstructions: instructionsFor({ request, cwd, browserRuntime, mcpRuntime: effectiveMcpRuntime, skills, systemPrompt }),
   };
 
@@ -596,26 +652,38 @@ export async function runCodexAgent({
   // Follow-ups start only after the previous turn ends, so any completed turn here is the current one,
   // even when it finishes before `turn/start` has answered.
   let handling = Promise.resolve();
+  const goals = createCodexGoals((method, params) => client.request(method, params), (method, params) => adapter.handle(method, params));
   const unsubscribe = client.onNotification((method, params) => {
     if (method === "account/rateLimits/updated") {
       adapter.observeRateLimits(params.rateLimits);
       return;
     }
     if (params?.threadId !== sessionId) return;
-    if (method === "turn/started" && params.turn?.id) currentTurnId = params.turn.id;
+    if (method === "turn/started" && params.turn?.id) {
+      currentTurnId = params.turn.id;
+      if (stopped) interrupt();
+    }
+    goals.observe(method, params);
+    const finished = method === "turn/completed" && !goals.continuing(params.turn);
     handling = handling.then(() => adapter.handle(method, params)).catch(() => {}).then(() => {
-      if (method === "turn/completed") turnFinished?.resolve(params.turn);
+      if (finished) turnFinished?.resolve(params.turn);
     });
   });
   const unwatchExit = client.onExit((error) => turnFinished?.reject(error));
 
-  async function startTurn(text, images, first = false) {
+  async function startTurn(message, first = false) {
     const finished = new Promise((resolve, reject) => { turnFinished = { resolve, reject }; });
+    const input = (first && !resuming && message.freshInput) || message.input;
+    goals.beginTurn(sessionId, message.effort);
+    if (message.goal) {
+      const startsTurn = await goals.run(sessionId, message.goal, input);
+      return startsTurn ? finished : { status: "completed" };
+    }
     const result = await client.request("turn/start", {
       threadId: sessionId,
-      input: codexUserInput(text, images),
+      input,
       ...(request.model ? { model: request.model } : {}),
-      ...(effort ? { effort } : {}),
+      ...(message.effort || effort ? { effort: message.effort || effort } : {}),
       summary: "auto",
       ...(serviceTier ? { serviceTierForTurn: serviceTier } : {}),
       ...(first ? { cwd } : {}),
@@ -627,23 +695,31 @@ export async function runCodexAgent({
   const interrupt = () => {
     stopped = true;
     followUps.length = 0;
+    goals.stop(sessionId);
     if (currentTurnId) client.request("turn/interrupt", { threadId: sessionId, turnId: currentTurnId }).catch(() => {});
   };
   onSession({
     abort: interrupt,
     steer: async (text, images) => {
       if (stopped) return false;
+      const message = codexMessage({ prompt: text, images }, modelOption);
+      if (message.goal) {
+        await goals.run(sessionId, message.goal, message.input);
+        return true;
+      }
+      // Steering cannot change the effort of a turn already in flight.
+      if (message.effort) return false;
       try {
-        await client.request("turn/steer", { threadId: sessionId, expectedTurnId: currentTurnId, input: codexUserInput(text, images) });
+        await client.request("turn/steer", { threadId: sessionId, expectedTurnId: currentTurnId, input: message.input });
       } catch {
-        followUps.push({ text, images });
+        followUps.push(message);
       }
       return true;
     },
     steerDelivery: "immediate",
     followUp: async (text, images) => {
       if (stopped) return false;
-      followUps.push({ text, images });
+      followUps.push(codexMessage({ prompt: text, images }, modelOption));
       return true;
     },
   });
@@ -658,10 +734,11 @@ export async function runCodexAgent({
   };
 
   try {
-    let turn = await untilStopped(startTurn(promptWithHistory(request, resuming), request.images, true), signal);
+    if (signal?.aborted || stopped) throw new Error("Run stopped");
+    let turn = await untilStopped(startTurn(firstMessage, true), signal);
     while (!stopped && turn?.status === "completed" && followUps.length) {
       const next = followUps.shift();
-      turn = await untilStopped(startTurn(next.text, next.images), signal);
+      turn = await untilStopped(startTurn(next), signal);
     }
     if (signal?.aborted || turn?.status === "interrupted") throw new Error("Run stopped");
     if (adapter.error()) throw runFailure(adapter.error());

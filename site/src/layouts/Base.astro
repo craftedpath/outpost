@@ -11,7 +11,7 @@ type Props = {
     description: string;
     /** Absolute canonical URL. */
     canonical: string;
-    /** The homepage adds Open Graph, Twitter and WebSite data. */
+    /** The homepage adds WebSite data. Every indexed page gets Open Graph and Twitter tags. */
     home?: boolean;
     /** Keep the page out of search results. */
     noindex?: boolean;
@@ -39,7 +39,7 @@ const websiteJson = JSON.stringify({
         <meta name="robots" content={noindex ? 'noindex' : 'index, follow, max-image-preview:large'} />
         {!noindex && <link rel="canonical" href={canonical} />}
         {
-            home && (
+            !noindex && (
                 <>
                     <meta property="og:site_name" content="Outpost" />
                     <meta property="og:type" content="website" />
@@ -56,7 +56,7 @@ const websiteJson = JSON.stringify({
                     <meta name="twitter:description" content={description} />
                     <meta name="twitter:image" content={shareImage} />
                     <meta name="twitter:image:alt" content={shareAlt} />
-                    <script type="application/ld+json" set:html={websiteJson} />
+                    {home && <script type="application/ld+json" set:html={websiteJson} />}
                 </>
             )
         }

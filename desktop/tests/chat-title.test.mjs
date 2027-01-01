@@ -55,6 +55,7 @@ test("naming never uses a disconnected provider", () => {
   assert.equal(connectedTitleProviderId("claude-code", []), "claude-code", "Claude Code threads still read Claude Code's title");
   assert.equal(connectedTitleProviderId("google", ["claude-code"]), "claude-code");
   assert.equal(connectedTitleProviderId("google", []), "");
+  assert.equal(connectedTitleProviderId("grok-build", ["grok-build"]), "", "Grok Build has no background completion runtime");
 });
 
 test("a Pi thread asks the cheap model with minimal reasoning and a small cap", async () => {

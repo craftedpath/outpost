@@ -1,8 +1,7 @@
 import { CLAUDE_CODE_PROVIDER, isClaudeCodeProvider } from "./claude-code-provider.mjs";
-import { providerDefinition as piProviderDefinition } from "./pi-providers.mjs";
+import { AI_PROVIDERS as PI_PROVIDERS, providerDefinition as piProviderDefinition } from "./pi-providers.mjs";
 
 export {
-  AI_PROVIDERS,
   CODEX_MODELS,
   CURSOR_MODELS,
   FEATURED_PROVIDER_IDS,
@@ -21,6 +20,20 @@ export {
   piProviderGroup,
 } from "./pi-providers.mjs";
 
+export const GROK_PROVIDER = {
+  value: "grok-build",
+  label: "Grok Build",
+  description: "Sign in or use a personal API key",
+  requiresConnection: true,
+  connectionLabel: "Sign in with Grok Build",
+  connectionHint: "Browser sign-in creates a personal API key for Outpost. Your account’s usage limits and charges apply.",
+  connectionPendingLabel: "Connecting to Grok Build…",
+  connectionReadyLabel: "Grok Build connected",
+  apiKeyPlaceholder: "Personal API key",
+};
+
+export const AI_PROVIDERS = [...PI_PROVIDERS, GROK_PROVIDER];
+
 export const ANTIGRAVITY_PROVIDER = {
   value: "google-antigravity",
   label: "Google Antigravity",
@@ -38,6 +51,7 @@ export function isAntigravityProvider(id) {
   return id === ANTIGRAVITY_PROVIDER.value;
 }
 export function providerDefinition(providerId) {
+  if (providerId === GROK_PROVIDER.value) return GROK_PROVIDER;
   if (isAntigravityProvider(providerId)) return ANTIGRAVITY_PROVIDER;
   return isClaudeCodeProvider(providerId) ? CLAUDE_CODE_PROVIDER : piProviderDefinition(providerId);
 }

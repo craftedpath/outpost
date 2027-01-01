@@ -10,7 +10,10 @@ import {
   currentSetupSnapshot,
   emptySetupAnswers,
   firstName,
+  TERMS_VERSION,
+  agreeToTerms,
   hasCompletedSetup,
+  needsTermsAgreement,
   adjacentSetupStep,
   isSetupStepVisible,
   setupArrowIntent,
@@ -95,6 +98,25 @@ test("setup completion is local and keyed to the Outpost account", () => {
   assert.equal(hasCompletedSetup(setup, other), false);
   assert.equal(hasCompletedSetup(null, account), false);
   assert.equal(hasCompletedSetup({ completedAt: "2026-08-26T12:00:00.000Z" }, account), true);
+});
+
+test("people who set up before the current terms are asked once", () => {
+  const before = { completedAt: "2026-08-26T12:00:00.000Z", accountId: "", answers: { model: "GPT-6 Sol" } };
+  assert.equal(needsTermsAgreement(before), true);
+  const agreed = agreeToTerms(before, new Date("2027-01-02T09:00:00.000Z"));
+  assert.deepEqual(agreed, { ...before, terms: { version: TERMS_VERSION, agreedAt: "2027-01-02T09:00:00.000Z" } });
+  assert.equal(needsTermsAgreement(agreed), false);
+  assert.equal(needsTermsAgreement({ ...before, terms: { version: "2026-01-01" } }), true, "newer terms ask again");
+  assert.equal(needsTermsAgreement({ ...before, terms: { version: "2999-01-01" } }), false, "an older app does not ask again");
+  assert.equal(needsTermsAgreement(completeSetup(null, {})), false, "setup already asked");
+  assert.equal(needsTermsAgreement(null), false, "setup will ask");
+});
+
+test("the terms version is no newer than the published terms", async () => {
+  const legal = await readFile(new URL("../../site/src/components/legal.tsx", import.meta.url), "utf8");
+  const effective = legal.match(/title: 'Terms of use',\s*effectiveDate: '([^']+)'/)?.[1];
+  assert.ok(effective);
+  assert.ok(new Date(`${effective} UTC`) >= new Date(`${TERMS_VERSION}T00:00:00Z`));
 });
 
 test("setup can open a named settings step", () => {
@@ -498,9 +520,9 @@ test("setup groups providers like Settings and offers Claude Code as a plan", as
   const sections = setupProviderSections();
   assert.deepEqual(sections.map((section) => section.id), PROVIDER_SECTIONS.map((section) => section.id));
   const [plans, keys, hosts] = sections;
-  assert.deepEqual(plans.options.map((option) => option.value), ["openai-codex", "claude-code"]);
-  assert.deepEqual(plans.options.map((option) => option.hint), ["Sign in with ChatGPT", "Uses your Claude Code CLI"]);
-  assert.equal(plans.hint, "OpenAI Codex or Claude Code");
+  assert.deepEqual(plans.options.map((option) => option.value), ["openai-codex", "grok-build", "claude-code"]);
+  assert.deepEqual(plans.options.map((option) => option.hint), ["Sign in with ChatGPT", "Sign in with Grok Build", "Uses your Claude Code CLI"]);
+  assert.equal(plans.hint, "OpenAI Codex, Grok Build or Claude Code");
   assert.deepEqual(keys.options.map((option) => option.value), ["anthropic", "openai", "google", "meta"]);
   assert.ok(keys.options.every((option) => option.hint === ""), "API-key rows need no hint");
   assert.deepEqual(hosts.options.map((option) => option.value), ["fireworks", "openrouter"]);

@@ -17,6 +17,7 @@ import {
   routinesForScope,
   shouldRecordThread,
   threadExcerpt,
+  threadTopic,
   usageHasRoom,
 } from "../electron/learning/memory-passes.mjs";
 
@@ -43,7 +44,7 @@ function harness({ due = {}, reply = '{"operations":[],"flags":[]}', providerId 
 }
 
 const extraction = { pass_thread_id: "row-1", record_id: "project-1", title: "Acme", excerpt: "User: never email Bill", entries: [] };
-const consolidation = { record_id: "project-1", title: "Acme", today: "2026-10-31", entries: [], threads: ["User: moved to Mondays"] };
+const consolidation = { record_id: "project-1", title: "Acme", today: "2026-10-31", entries: [{ name: "report-day", content: "Mondays" }, { name: "report-day-2", content: "Mondays at 8:30" }], revisions: { "entry-1": 3, "entry-2": 1 } };
 
 test("passes use a light model to extract and a strong model to consolidate, both on the ChatGPT plan", async () => {
   const { passes, calls } = harness({ due: { extract: [extraction], consolidate: [consolidation] } });
@@ -60,6 +61,9 @@ test("passes use a light model to extract and a strong model to consolidate, bot
   assert.match(calls.complete[1].prompt, /Every Monday at 8:30 AM/);
   assert.ok(calls.complete.every((call) => call.maxTokens <= 3000));
   assert.deepEqual(calls.applied.map((item) => [item.kind, item.recordId, item.threadIds]), [["extraction", "project-1", ["row-1"]], ["consolidation", "project-1", undefined]]);
+  assert.equal(calls.applied[0].excerpt, extraction.excerpt, "only the words the model read are marked as read");
+  assert.deepEqual(calls.applied[1].revisions, consolidation.revisions, "an entry that changed meanwhile can be left alone");
+  assert.doesNotMatch(calls.complete[1].prompt, /entry-1/);
 });
 
 test("the pinned models are in Pi's real catalog for the subscription", async () => {
@@ -158,6 +162,13 @@ test("a finished thread records its binding and what was said, without tool outp
   assert.deepEqual(bindingRecordIdsFor({}), []);
 });
 
+test("a thread keeps one topic from its first message on, so its memory list does not change every turn", () => {
+  const first = "Improve how Outpost learns";
+  assert.equal(threadTopic({ prompt: first, messages: [] }), first);
+  assert.equal(threadTopic({ prompt: "continue", messages: [{ author: "system", text: "Started" }, { author: "user", text: first }, { author: "bot", text: "Done." }] }), first);
+  assert.equal(threadTopic(), "");
+});
+
 test("excerpts are capped so one long thread cannot make a pass expensive", () => {
   const messages = Array.from({ length: 40 }, () => ({ author: "user", text: "word ".repeat(2000) }));
   assert.ok(threadExcerpt({ messages, prompt: "last" }, "end").length <= 16000);
@@ -199,6 +210,7 @@ test("every finished run reaches the passes, and app start catches idle threads"
   const source = await readFile(new URL("../electron/main.mjs", import.meta.url), "utf8");
   assert.match(source, /void memoryPasses\.afterRun\(\{ request, threadId: result\.threadId, finalResponse: result\.finalResponse \}\)/);
   assert.match(source, /memoryPasses\.runDue\(\)/);
+  assert.match(source, /setInterval\(\(\) => void memoryPasses\.runDue\(\), 15 \* 60_000\)\.unref\(\);/, "threads that go quiet are read without waiting for another run");
   assert.match(source, /complete: completeText,\n  getProviderId: \(\) => memoryPassProviderId/, "ChatGPT passes run on Codex through the side-job dispatcher");
   assert.match(source, /listModels: async \(providerId\) => \(isCodexProvider\(providerId\)\n    \? \(codexStatus\.current\(\)\.models/);
 });

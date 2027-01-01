@@ -3,10 +3,11 @@ import { chmod, readFile, realpath, rename, stat, writeFile } from "node:fs/prom
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
 import { outpostHomePath } from "../outpost-home.mjs";
-import { parseSkillDocument } from "../plugins/agent-plugins.mjs";
 import { clearFederatedPluginCache } from "../plugins/federated-sources.mjs";
+import { assertEditedSkillDocument } from "./skill-document.mjs";
 import { applySkillEdits } from "./skill-edit-rules.mjs";
 
+export { assertEditedSkillDocument };
 export { applySkillEdits, MAX_SKILL_EDITS, normalizeSkillEdits, normalizeSkillEvidence } from "./skill-edit-rules.mjs";
 
 const MAX_PENDING_PREVIEW = 6_000;
@@ -17,8 +18,8 @@ const MAX_PENDING_PREVIEW = 6_000;
  * unrelated instructions survive and the diff the user approves is small.
  *
  * Two kinds of skill can change:
- * - Outpost workspace skills (Laravel). Proposals go through the workspace
- *   learning-proposal API; explicit updates save a new revision.
+ * - Outpost workspace skills, in the workspace database. Proposals go through
+ *   `learning-proposals.mjs`; explicit updates save a new revision.
  * - Skills in the user's own plugins under ~/.outpost/plugins. These are local
  *   files, so proposals live in the chat message and approval writes the
  *   SKILL.md in place after checking it has not changed since.
@@ -27,22 +28,6 @@ const MAX_PENDING_PREVIEW = 6_000;
 
 export function skillContentHash(content) {
   return createHash("sha256").update(String(content ?? "")).digest("hex");
-}
-
-function frontmatterDescription(content) {
-  const block = String(content || "").match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const raw = block?.[1].match(/^description:\s*(.+)$/m)?.[1].trim() || "";
-  if (raw.startsWith("\"")) {
-    try { return String(JSON.parse(raw)); } catch { /* fall through to the plain parser */ }
-  }
-  return "";
-}
-
-/** The edited SKILL.md must still parse and keep its name. */
-export function assertEditedSkillDocument(content, expectedName) {
-  const parsed = parseSkillDocument(String(content || ""), expectedName);
-  if (parsed.name !== expectedName) throw new Error("Edits cannot rename a skill. Keep the frontmatter name unchanged.");
-  return { ...parsed, description: frontmatterDescription(content) || parsed.description };
 }
 
 function workspaceHeading(name) {

@@ -1,5 +1,5 @@
 import { WORK_LOG_SCHEMA, createWorkLogStore } from "../work-log/work-log-store.mjs";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,11 +17,14 @@ import {
   normalizeWorkspaceRecordEditor,
   normalizeWorkspaceRecordsPage,
 } from "./contract.mjs";
+import { createLearningProposalStore } from "./learning-proposals.mjs";
+import { createMemoryStore, MEMORY_SCHEMA } from "./memory-store.mjs";
+
+export { normalizeRecordMemory, normalizeWorkspaceMemory } from "./memory-store.mjs";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 export const LOCAL_MCP_SERVER_PATH = join(currentDir, "local-mcp-server.mjs");
 export const LOCAL_PROVIDER_ID = "local";
-const DEFAULT_MEMORY_MAX_LENGTH = 25000;
 const CROCKFORD = "0123456789abcdefghjkmnpqrstvwxyz";
 
 export const PROPERTY_TYPES = [
@@ -128,10 +131,6 @@ function keyify(value, fallback = "field") {
   return cleaned || fallback;
 }
 
-function sha256(value) {
-  return createHash("sha256").update(String(value || ""), "utf8").digest("hex");
-}
-
 function parseJson(raw, fallback) {
   if (raw == null || raw === "") return fallback;
   if (typeof raw === "object") return raw;
@@ -157,41 +156,6 @@ function initialsFor(name) {
   return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
 }
 
-export function normalizeMemoryEntry(entry) {
-  return {
-    id: String(entry?.id || ""),
-    name: String(entry?.name || ""),
-    description: String(entry?.description || ""),
-    type: String(entry?.type || "project"),
-    pinned: Boolean(entry?.pinned),
-    expiresOn: entry?.expires_on || entry?.expiresOn || null,
-    revision: Number.isInteger(entry?.revision) ? entry.revision : 0,
-    length: Number.isInteger(entry?.length) ? entry.length : (typeof entry?.content === "string" ? entry.content.length : 0),
-    updatedAt: entry?.updated_at || entry?.updatedAt || null,
-    ...(typeof entry?.content === "string" ? { content: entry.content, contentSha256: String(entry?.content_sha256 || entry?.contentSha256 || sha256(entry.content)) } : {}),
-  };
-}
-
-export function normalizeWorkspaceMemory(memory) {
-  return {
-    memory: String(memory?.memory ?? ""),
-    revision: Number.isInteger(memory?.revision) ? memory.revision : 0,
-    updatedAt: memory?.updated_at || memory?.updatedAt || null,
-    maxLength: Number.isInteger(memory?.max_length || memory?.maxLength) ? (memory.max_length || memory.maxLength) : DEFAULT_MEMORY_MAX_LENGTH,
-    entries: (Array.isArray(memory?.entries) ? memory.entries : []).map(normalizeMemoryEntry),
-    upkeep: String(memory?.upkeep || ""),
-  };
-}
-
-export function normalizeRecordMemory(entry) {
-  return {
-    recordId: String(entry?.record_id || entry?.recordId || ""),
-    title: String(entry?.title || ""),
-    database: String(entry?.database || ""),
-    ...normalizeWorkspaceMemory(entry),
-  };
-}
-
 function buildSkillMarkdown({ name, description = "", instructions = "", alwaysApply = false }) {
   const frontmatter = [
     "---",
@@ -202,35 +166,6 @@ function buildSkillMarkdown({ name, description = "", instructions = "", alwaysA
   ].join("\n");
   const body = String(instructions || "").trim();
   return body ? `${frontmatter}\n\n${body}\n` : `${frontmatter}\n`;
-}
-
-function renderMemoryText(rows = [], maxLength = DEFAULT_MEMORY_MAX_LENGTH) {
-  const pinned = rows.filter((row) => Boolean(row.pinned));
-  const rest = rows.filter((row) => !row.pinned);
-  const parts = [];
-  if (pinned.length) {
-    parts.push("Always follow:");
-    for (const entry of pinned) {
-      const date = formatShortDate(entry.updated_at);
-      parts.push(`### ${entry.name} (${entry.type}${date ? `, ${date}` : ""})\n${entry.content}`);
-    }
-  }
-  if (rest.length) {
-    const lines = ["Read in full with outpost-memory action=read name=<name>:"];
-    const limit = 80;
-    for (const entry of rest.slice(0, limit)) {
-      const date = formatShortDate(entry.updated_at);
-      const desc = String(entry.description || "").trim();
-      lines.push(`- ${entry.name} [${entry.type}] ${desc}${date ? ` (${date})` : ""}`);
-    }
-    if (rest.length > limit) {
-      lines.push(`- ${rest.length - limit} more entries. See them all with outpost-memory action=read.`);
-    }
-    parts.push(lines.join("\n"));
-  }
-  const text = parts.join("\n\n").trim();
-  if (text.length <= maxLength) return text;
-  return `${text.slice(0, Math.max(0, maxLength - 40))}\n\n[Truncated at ${maxLength} characters.]`;
 }
 
 function initSchema(db) {
@@ -364,44 +299,7 @@ function initSchema(db) {
       PRIMARY KEY (date, record_id)
     );
 
-    CREATE TABLE IF NOT EXISTS memory_entries (
-      id TEXT PRIMARY KEY,
-      record_id TEXT DEFAULT NULL,
-      name TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      type TEXT NOT NULL DEFAULT 'project',
-      content TEXT NOT NULL DEFAULT '',
-      pinned INTEGER NOT NULL DEFAULT 0,
-      expires_on TEXT DEFAULT NULL,
-      revision INTEGER NOT NULL DEFAULT 1,
-      archived_at TEXT DEFAULT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_scope_name
-      ON memory_entries (COALESCE(record_id, ''), name)
-      WHERE archived_at IS NULL;
-
-    CREATE TABLE IF NOT EXISTS memory_activity (
-      id TEXT PRIMARY KEY,
-      record_id TEXT DEFAULT NULL,
-      thread_id TEXT NOT NULL,
-      excerpt TEXT NOT NULL,
-      extracted_at TEXT DEFAULT NULL,
-      consolidated_at TEXT DEFAULT NULL,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS memory_flags (
-      id TEXT PRIMARY KEY,
-      record_id TEXT DEFAULT NULL,
-      entry_name TEXT DEFAULT NULL,
-      note TEXT NOT NULL,
-      resolved_at TEXT DEFAULT NULL,
-      created_at TEXT NOT NULL
-    );
-
+    ${MEMORY_SCHEMA}
     CREATE TABLE IF NOT EXISTS skills (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
@@ -1047,47 +945,6 @@ export function createLocalSqliteWorkspaceProvider({
     });
   }
 
-  function listScopeMemory(recordId = null) {
-    const rows = recordId
-      ? db.prepare("SELECT * FROM memory_entries WHERE record_id = ? AND archived_at IS NULL ORDER BY pinned DESC, updated_at DESC").all(recordId)
-      : db.prepare("SELECT * FROM memory_entries WHERE record_id IS NULL AND archived_at IS NULL ORDER BY pinned DESC, updated_at DESC").all();
-    const maxRev = rows.reduce((acc, row) => Math.max(acc, row.revision || 0), 0);
-    const latest = rows[0]?.updated_at || null;
-    return {
-      memory: renderMemoryText(rows, DEFAULT_MEMORY_MAX_LENGTH),
-      revision: maxRev,
-      updated_at: latest,
-      max_length: DEFAULT_MEMORY_MAX_LENGTH,
-      entries: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        description: row.description,
-        type: row.type,
-        pinned: Boolean(row.pinned),
-        expires_on: row.expires_on,
-        revision: row.revision,
-        length: row.content.length,
-        updated_at: row.updated_at,
-      })),
-      upkeep: "",
-    };
-  }
-
-  function recordMemoryMeta(recordId) {
-    const row = db.prepare(`
-      SELECT r.id, r.title, d.name AS database_name
-      FROM records r JOIN databases d ON d.id = r.database_id
-      WHERE r.id = ?
-    `).get(recordId);
-    if (!row) return null;
-    return {
-      record_id: row.id,
-      title: row.title,
-      database: row.database_name,
-      ...listScopeMemory(row.id),
-    };
-  }
-
   function skillRowToPayload(row, { includeContent = false } = {}) {
     if (!row) return null;
     return {
@@ -1143,80 +1000,14 @@ export function createLocalSqliteWorkspaceProvider({
     };
   }
 
-  function applyMemoryOperation(scopeRecordId, op = {}) {
-    const kind = String(op.op || op.action || "").trim().toLowerCase();
-    const now = nowIso();
-    const findByName = (name) => (scopeRecordId
-      ? db.prepare("SELECT * FROM memory_entries WHERE record_id = ? AND name = ? AND archived_at IS NULL").get(scopeRecordId, name)
-      : db.prepare("SELECT * FROM memory_entries WHERE record_id IS NULL AND name = ? AND archived_at IS NULL").get(name));
-
-    if (kind === "create") {
-      const baseName = slugify(op.name || op.description || "note", "note");
-      let name = baseName;
-      let suffix = 2;
-      while (findByName(name)) {
-        name = `${baseName}-${suffix}`;
-        suffix += 1;
-      }
-      const id = createUlid();
-      const content = String(op.content || "").trim();
-      if (!content) return null;
-      db.prepare(`
-        INSERT INTO memory_entries (id, record_id, name, description, type, content, pinned, expires_on, revision, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)
-      `).run(
-        id,
-        scopeRecordId || null,
-        name,
-        String(op.description || "").trim(),
-        String(op.type || "project"),
-        content,
-        op.expires_on || null,
-        now,
-        now,
-      );
-      return id;
-    }
-
-    const entry = findByName(String(op.name || "").trim());
-    if (!entry || entry.pinned) return null;
-
-    if (kind === "archive") {
-      db.prepare("UPDATE memory_entries SET archived_at = ?, updated_at = ?, revision = revision + 1 WHERE id = ?").run(now, now, entry.id);
-      return entry.id;
-    }
-
-    if (kind === "update") {
-      db.prepare(`
-        UPDATE memory_entries
-        SET description = ?, type = ?, expires_on = ?, revision = revision + 1, updated_at = ?
-        WHERE id = ?
-      `).run(
-        op.description !== undefined ? String(op.description).trim() : entry.description,
-        op.type !== undefined ? String(op.type) : entry.type,
-        op.expires_on !== undefined ? (op.expires_on || null) : entry.expires_on,
-        now,
-        entry.id,
-      );
-      return entry.id;
-    }
-
-    if (kind === "edit") {
-      const edits = Array.isArray(op.edits)
-        ? op.edits
-        : (typeof op.old_text === "string" ? [{ old_text: op.old_text, new_text: op.new_text ?? "" }] : []);
-      let content = entry.content;
-      for (const edit of edits) {
-        const oldText = String(edit.old_text || "");
-        if (!oldText || !content.includes(oldText)) return null;
-        content = content.replace(oldText, String(edit.new_text ?? ""));
-      }
-      db.prepare("UPDATE memory_entries SET content = ?, revision = revision + 1, updated_at = ? WHERE id = ?").run(content, now, entry.id);
-      return entry.id;
-    }
-
-    return null;
-  }
+  const memory = createMemoryStore(db, { newId: createUlid, slugify, today: todayLocalDate });
+  const proposals = createLearningProposalStore(db, {
+    providerId: LOCAL_PROVIDER_ID,
+    newId: createUlid,
+    now: nowIso,
+    createSkill: (attributes) => provider.saveWorkspaceSkill(attributes),
+  });
+  proposals.finishUnsavedApprovals();
 
   const provider = {
     manifest: LOCAL_WORKSPACE_PROVIDER,
@@ -1344,7 +1135,7 @@ export function createLocalSqliteWorkspaceProvider({
       const rows = db.prepare("SELECT * FROM records WHERE database_id = ? AND archived_at IS NULL ORDER BY updated_at DESC").all(taskDb.id);
       const items = rows
         .map((row) => todayItemFromRecord(row, taskDb))
-        .filter((item) => !item.completed || String(item.updatedAt || "").startsWith(date))
+        .filter((item) => !item.completed || todayLocalDate(new Date(item.updatedAt)) === date)
         .sort((a, b) => a.priority - b.priority || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
       const open = items.filter((item) => !item.completed);
       return {
@@ -1718,168 +1509,25 @@ export function createLocalSqliteWorkspaceProvider({
       return { deleted: true, ...(row ? { openRecord: buildOpenRecord(dbRow, row) } : {}) };
     },
 
-    async getWorkspaceMemory({ recordIds = [], entryId = "", upkeep = false } = {}) {
-      if (entryId) {
-        const row = db.prepare("SELECT * FROM memory_entries WHERE id = ?").get(entryId);
-        if (!row) throw new Error("Memory entry not found.");
-        return {
-          entry: normalizeMemoryEntry({
-            ...row,
-            pinned: Boolean(row.pinned),
-            content_sha256: sha256(row.content),
-          }),
-        };
-      }
-      const workspaceMem = listScopeMemory(null);
-      const uniqueIds = [...new Set((Array.isArray(recordIds) ? recordIds : []).map((id) => String(id || "").trim()).filter(Boolean))].slice(0, 10);
-      const recordMemories = uniqueIds.map((id) => recordMemoryMeta(id)).filter(Boolean).map(normalizeRecordMemory);
-      const scopedRows = db.prepare(`
-        SELECT DISTINCT m.record_id FROM memory_entries m
-        WHERE m.record_id IS NOT NULL AND m.archived_at IS NULL
-      `).all().map((row) => row.record_id).filter((id) => !uniqueIds.includes(id));
-      const recordMemoryIndex = scopedRows.map((id) => recordMemoryMeta(id)).filter(Boolean).map(normalizeRecordMemory);
-      if (upkeep) {
-        const flags = db.prepare("SELECT note FROM memory_flags WHERE record_id IS NULL AND resolved_at IS NULL ORDER BY created_at DESC LIMIT 3").all();
-        if (flags.length) workspaceMem.upkeep = flags.map((f) => f.note).join(" ");
-      }
-      return {
-        memory: normalizeWorkspaceMemory(workspaceMem),
-        recordMemories,
-        recordMemoryIndex,
-      };
+    async getWorkspaceMemory(request) {
+      return memory.get(request);
     },
 
-    async saveWorkspaceMemory(attributes = {}) {
-      const now = nowIso();
-      if (attributes.id && attributes.archive) {
-        const row = db.prepare("SELECT * FROM memory_entries WHERE id = ?").get(attributes.id);
-        if (!row) throw new Error("Memory entry not found.");
-        db.prepare("UPDATE memory_entries SET archived_at = ?, revision = revision + 1, updated_at = ? WHERE id = ?").run(now, now, row.id);
-        const updated = db.prepare("SELECT * FROM memory_entries WHERE id = ?").get(row.id);
-        return { entry: normalizeMemoryEntry({ ...updated, pinned: Boolean(updated.pinned), content_sha256: sha256(updated.content) }), warning: "" };
-      }
-      if (attributes.id) {
-        const row = db.prepare("SELECT * FROM memory_entries WHERE id = ?").get(attributes.id);
-        if (!row) throw new Error("Memory entry not found.");
-        if (attributes.contentSha256 && sha256(row.content) !== attributes.contentSha256) {
-          throw new Error("That memory entry changed since you opened it. Reload and try again.");
-        }
-        const content = attributes.content !== undefined ? String(attributes.content) : row.content;
-        const description = attributes.description !== undefined ? String(attributes.description).trim() : row.description;
-        const type = attributes.type !== undefined ? String(attributes.type) : row.type;
-        const pinned = attributes.pinned !== undefined ? (attributes.pinned ? 1 : 0) : row.pinned;
-        const expiresOn = attributes.expiresOn !== undefined || attributes.expires_on !== undefined
-          ? (attributes.expiresOn ?? attributes.expires_on ?? null)
-          : row.expires_on;
-        db.prepare(`
-          UPDATE memory_entries
-          SET description = ?, type = ?, content = ?, pinned = ?, expires_on = ?, revision = revision + 1, updated_at = ?
-          WHERE id = ?
-        `).run(description, type, content, pinned, expiresOn, now, row.id);
-        const updated = db.prepare("SELECT * FROM memory_entries WHERE id = ?").get(row.id);
-        return { entry: normalizeMemoryEntry({ ...updated, pinned: Boolean(updated.pinned), content_sha256: sha256(updated.content) }), warning: "" };
-      }
-
-      const recordId = attributes.recordId || attributes.record_id || null;
-      const baseName = slugify(attributes.name || attributes.description || "note", "note");
-      let name = baseName;
-      let n = 2;
-      const exists = (candidate) => (recordId
-        ? db.prepare("SELECT id FROM memory_entries WHERE record_id = ? AND name = ? AND archived_at IS NULL").get(recordId, candidate)
-        : db.prepare("SELECT id FROM memory_entries WHERE record_id IS NULL AND name = ? AND archived_at IS NULL").get(candidate));
-      while (exists(name)) {
-        name = `${baseName}-${n}`;
-        n += 1;
-      }
-      const id = createUlid();
-      const content = String(attributes.content || "");
-      db.prepare(`
-        INSERT INTO memory_entries (id, record_id, name, description, type, content, pinned, expires_on, revision, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-      `).run(
-        id,
-        recordId,
-        name,
-        String(attributes.description || "").trim(),
-        String(attributes.type || "project"),
-        content,
-        attributes.pinned ? 1 : 0,
-        attributes.expiresOn ?? attributes.expires_on ?? null,
-        now,
-        now,
-      );
-      const created = db.prepare("SELECT * FROM memory_entries WHERE id = ?").get(id);
-      return { entry: normalizeMemoryEntry({ ...created, pinned: Boolean(created.pinned), content_sha256: sha256(created.content) }), warning: "" };
+    async saveWorkspaceMemory(attributes) {
+      return memory.save(attributes);
     },
 
     workLog: createWorkLogStore(db),
-    async recordMemoryActivity({ recordIds = [], threadId = "", excerpt = "" } = {}) {
-      const cleanThread = String(threadId || "").trim();
-      const cleanExcerpt = String(excerpt || "").trim();
-      if (!cleanThread || !cleanExcerpt) return { extract: [], consolidate: [] };
-      const scopes = [null, ...[...new Set((Array.isArray(recordIds) ? recordIds : []).filter(Boolean))]];
-      const now = nowIso();
-      for (const scope of scopes) {
-        db.prepare(`
-          INSERT INTO memory_activity (id, record_id, thread_id, excerpt, created_at)
-          VALUES (?, ?, ?, ?, ?)
-        `).run(createUlid(), scope, cleanThread, cleanExcerpt, now);
-      }
-      return this.dueMemoryPasses();
+    async recordMemoryActivity(request) {
+      return memory.recordThread(request);
     },
 
     async dueMemoryPasses() {
-      const pending = db.prepare(`
-        SELECT * FROM memory_activity
-        WHERE extracted_at IS NULL
-        ORDER BY created_at ASC
-        LIMIT 5
-      `).all();
-      const extract = pending.map((item) => {
-        const entries = item.record_id
-          ? db.prepare("SELECT name, description, type, pinned, expires_on FROM memory_entries WHERE record_id = ? AND archived_at IS NULL").all(item.record_id)
-          : db.prepare("SELECT name, description, type, pinned, expires_on FROM memory_entries WHERE record_id IS NULL AND archived_at IS NULL").all();
-        const title = item.record_id
-          ? (db.prepare("SELECT title FROM records WHERE id = ?").get(item.record_id)?.title || item.record_id)
-          : "Workspace";
-        return {
-          record_id: item.record_id || null,
-          title,
-          pass_thread_id: item.thread_id,
-          excerpt: item.excerpt,
-          entries: entries.map((e) => ({ ...e, pinned: Boolean(e.pinned) })),
-        };
-      });
-      return { extract, consolidate: [] };
+      return memory.due();
     },
 
-    async applyMemoryPass({ kind, recordId = null, threadIds = [], operations = [], flags = [] } = {}) {
-      const now = nowIso();
-      const scope = recordId || null;
-      let applied = 0;
-      for (const op of Array.isArray(operations) ? operations : []) {
-        if (kind === "extraction" && String(op.op || "").toLowerCase() !== "create") continue;
-        if (applyMemoryOperation(scope, op)) applied += 1;
-      }
-      for (const flag of Array.isArray(flags) ? flags : []) {
-        const note = String(flag?.note || "").trim();
-        if (!note) continue;
-        db.prepare("INSERT INTO memory_flags (id, record_id, entry_name, note, created_at) VALUES (?, ?, ?, ?, ?)").run(
-          createUlid(),
-          scope,
-          flag?.entry ? String(flag.entry) : null,
-          note,
-          now,
-        );
-      }
-      for (const threadId of Array.isArray(threadIds) ? threadIds : []) {
-        if (scope) {
-          db.prepare("UPDATE memory_activity SET extracted_at = COALESCE(extracted_at, ?) WHERE record_id = ? AND thread_id = ?").run(now, scope, threadId);
-        } else {
-          db.prepare("UPDATE memory_activity SET extracted_at = COALESCE(extracted_at, ?) WHERE record_id IS NULL AND thread_id = ?").run(now, threadId);
-        }
-      }
-      return { ok: true, applied };
+    async applyMemoryPass(request) {
+      return memory.applyPass(request);
     },
 
     async listWorkspaceSkills() {
@@ -1945,75 +1593,15 @@ export function createLocalSqliteWorkspaceProvider({
     },
 
     async listLearningProposals(status = "pending") {
-      const rows = status === "all"
-        ? db.prepare("SELECT * FROM learning_proposals ORDER BY created_at DESC LIMIT 100").all()
-        : db.prepare("SELECT * FROM learning_proposals WHERE status = ? ORDER BY created_at DESC LIMIT 100").all(status);
-      return {
-        proposals: rows.map((row) => ({
-          ...parseJson(row.payload_json, {}),
-          id: row.id,
-          status: row.status,
-          kind: row.kind,
-          skill_id: row.skill_id,
-          skill_name: row.skill_name,
-          provider_id: LOCAL_PROVIDER_ID,
-          created_at: row.created_at,
-          reviewed_at: row.reviewed_at,
-        })),
-      };
+      return proposals.list(status);
     },
 
     async createLearningProposal(attributes = {}) {
-      const id = createUlid();
-      const now = nowIso();
-      const kind = String(attributes.kind || "skill_edit");
-      const skillId = attributes.skill_id || attributes.skillId || null;
-      const skillName = String(attributes.skill_name || attributes.skillName || attributes.name || "");
-      const payload = { ...attributes, id, status: "pending", kind, skill_id: skillId, skill_name: skillName, provider_id: LOCAL_PROVIDER_ID, created_at: now };
-      db.prepare(`
-        INSERT INTO learning_proposals (id, status, kind, skill_id, skill_name, payload_json, created_at)
-        VALUES (?, 'pending', ?, ?, ?, ?, ?)
-      `).run(id, kind, skillId, skillName, JSON.stringify(payload), now);
-      return { proposal: payload };
+      return proposals.create(attributes);
     },
 
     async reviewLearningProposal(proposalId, decision) {
-      const row = db.prepare("SELECT * FROM learning_proposals WHERE id = ?").get(proposalId);
-      if (!row) throw new Error("Learning proposal not found.");
-      const cleanDecision = String(decision || "").toLowerCase();
-      if (!["approved", "approve", "dismissed", "dismiss", "rejected", "reject"].includes(cleanDecision)) {
-        throw new Error(`Unsupported proposal decision "${decision}".`);
-      }
-      const nextStatus = cleanDecision.startsWith("approve") ? "approved" : "dismissed";
-      const payload = parseJson(row.payload_json, {});
-      const now = nowIso();
-      if (nextStatus === "approved") {
-        const proposedContent = payload.proposed_content || payload.changes?.proposed_content;
-        const skillRow = row.skill_id
-          ? db.prepare("SELECT * FROM skills WHERE id = ?").get(row.skill_id)
-          : (row.skill_name ? db.prepare("SELECT * FROM skills WHERE name = ?").get(row.skill_name) : null);
-        if (skillRow && typeof proposedContent === "string" && proposedContent.trim()) {
-          db.prepare("UPDATE skills SET content = ?, revision = revision + 1, updated_at = ? WHERE id = ?").run(proposedContent, now, skillRow.id);
-        } else if (!skillRow && payload.name && payload.instructions) {
-          await this.saveWorkspaceSkill({
-            name: payload.name,
-            description: payload.description || "",
-            instructions: payload.instructions,
-            always_apply: Boolean(payload.always_apply),
-            replace: true,
-          });
-        }
-      }
-      db.prepare("UPDATE learning_proposals SET status = ?, reviewed_at = ? WHERE id = ?").run(nextStatus, now, row.id);
-      return {
-        proposal: {
-          ...payload,
-          id: row.id,
-          status: nextStatus,
-          provider_id: LOCAL_PROVIDER_ID,
-          reviewed_at: now,
-        },
-      };
+      return proposals.review(proposalId, decision);
     },
 
     async getCanvasPlacement(canvasId) {
@@ -2321,78 +1909,8 @@ export function createLocalSqliteWorkspaceProvider({
       throw new Error(`Unknown action operation "${operation}".`);
     },
 
-    async memoryTool({ action = "read", name = "", record_id = null, description, type, content, old_text, new_text, edits, pinned, expires_on } = {}) {
-      const scope = record_id ? String(record_id).trim() : null;
-      const cleanAction = String(action || "read").toLowerCase();
-      const findEntry = (targetName) => (scope
-        ? db.prepare("SELECT * FROM memory_entries WHERE record_id = ? AND name = ? AND archived_at IS NULL").get(scope, targetName)
-        : db.prepare("SELECT * FROM memory_entries WHERE record_id IS NULL AND name = ? AND archived_at IS NULL").get(targetName));
-
-      if (cleanAction === "read") {
-        if (name) {
-          const entry = findEntry(String(name).trim());
-          if (!entry) throw new Error(`Memory entry "${name}" not found.`);
-          return {
-            entry: normalizeMemoryEntry({ ...entry, pinned: Boolean(entry.pinned), content_sha256: sha256(entry.content) }),
-          };
-        }
-        return { memory: listScopeMemory(scope) };
-      }
-
-      if (cleanAction === "create") {
-        return this.saveWorkspaceMemory({
-          recordId: scope,
-          name: name || description,
-          description: description || "",
-          type: type || "project",
-          content: content || "",
-          pinned: Boolean(pinned),
-          expiresOn: expires_on ?? null,
-        });
-      }
-
-      const targetName = String(name || "").trim();
-      const entry = findEntry(targetName);
-      if (!entry) throw new Error(`Memory entry "${targetName}" not found.`);
-
-      if (cleanAction === "archive") {
-        return this.saveWorkspaceMemory({ id: entry.id, archive: true });
-      }
-
-      if (cleanAction === "edit") {
-        const list = Array.isArray(edits)
-          ? edits
-          : (typeof old_text === "string" ? [{ old_text, new_text: new_text ?? "" }] : []);
-        let nextContent = entry.content;
-        for (const item of list) {
-          const target = String(item.old_text || "");
-          if (!target || !nextContent.includes(target)) {
-            throw new Error(`Could not find exact old_text in memory entry "${entry.name}".`);
-          }
-          nextContent = nextContent.replace(target, String(item.new_text ?? ""));
-        }
-        return this.saveWorkspaceMemory({
-          id: entry.id,
-          content: nextContent,
-          ...(description !== undefined ? { description } : {}),
-          ...(type !== undefined ? { type } : {}),
-          ...(pinned !== undefined ? { pinned } : {}),
-          ...(expires_on !== undefined ? { expiresOn: expires_on } : {}),
-        });
-      }
-
-      if (cleanAction === "update") {
-        return this.saveWorkspaceMemory({
-          id: entry.id,
-          ...(content !== undefined ? { content } : {}),
-          ...(description !== undefined ? { description } : {}),
-          ...(type !== undefined ? { type } : {}),
-          ...(pinned !== undefined ? { pinned } : {}),
-          ...(expires_on !== undefined ? { expiresOn: expires_on } : {}),
-        });
-      }
-
-      throw new Error(`Unknown memory action "${action}".`);
+    async memoryTool(request) {
+      return memory.tool(request);
     },
   };
 

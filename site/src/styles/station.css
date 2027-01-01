@@ -86,11 +86,14 @@
 .op-dawn-copy small { font-size: 13px; white-space: nowrap; color: var(--outpost-ink-soft); }
 @media (max-width: 1100px) {
     .op-intro .op-actions span { max-width: 15em; }
+    /* The note beside the button wraps to four lines here, so the roofs sit lower. */
+    .op-view.is-tall { --lift: max(4.5vw, 22.4svh + 150px - 16.5vw); }
     .op-dawn-copy > div { flex-direction: column-reverse; align-items: end; }
 }
 
 @media (max-width: 800px) {
-    .op-view.is-tall { --lift: max(30svh, 64vw); height: calc(var(--lift) + 158vw); }
+    .op-view.is-tall { --lift: calc(max(30svh, 64vw) + 104px); height: calc(var(--lift) + 158vw); }
+    .op-intro .op-actions span { max-width: none; }
     .op-intro { right: var(--gutter); top: 96px; }
     .op-intro h1 { font-size: clamp(48px, 14.4vw, 76px); }
     .op-base { left: -43%; width: 150%; }

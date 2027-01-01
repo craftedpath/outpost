@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { listPackage } from "@electron/asar";
 import { createHash } from "node:crypto";
 import { CUA_VERSION, validManifest } from "../scripts/prepare-cua.mjs";
+import { SOUND_FILES, dictationSourceHash, validDictationManifest } from "../scripts/prepare-dictation.mjs";
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const electronRoot = join(desktopRoot, "electron");
@@ -110,6 +111,24 @@ test("the macOS app bundles the pinned Cua executable and loads its native SDK",
     join(desktopRoot, "tests", "fixtures", "packaged-cua.cjs"), resources,
   ], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30_000 });
   assert.match(stdout, /Packaged Cua SDK loaded/);
+});
+
+test("the macOS app bundles the dictation helper and may ask for the microphone", async () => {
+  const folder = join(appPath, "Contents", "Resources", "dictation");
+  const helper = join(folder, "outpost-dictation");
+  const built = join(desktopRoot, "build", "dictation", `darwin-${process.arch}`, "outpost-dictation");
+  await access(helper, constants.X_OK);
+  for (const name of ["TINYASR-LICENSE", ...SOUND_FILES]) await access(join(folder, name));
+  const manifest = JSON.parse(await readFile(join(folder, "manifest.json"), "utf8"));
+  assert.equal(validDictationManifest(manifest, { binary: await readFile(built), source: await dictationSourceHash(), arch: process.arch }), true);
+  assert.deepEqual(await machOSectionHashes(helper), await machOSectionHashes(built), "code signing must not alter the helper's code");
+  const run = promisify(execFile);
+  const { stdout: usage } = await run("plutil", ["-extract", "NSMicrophoneUsageDescription", "raw", join(appPath, "Contents", "Info.plist")]);
+  assert.match(usage, /dictate/);
+  for (const path of [appPath, helper]) {
+    const { stdout } = await run("codesign", ["-d", "--entitlements", "-", "--xml", path]);
+    assert.match(stdout, /com\.apple\.security\.device\.audio-input/);
+  }
 });
 
 test("the macOS app includes a valid app-update.yml when an update feed is configured", async () => {

@@ -8,6 +8,7 @@ import { consumeCodexResetCredit, loadCodexUsage } from "../electron/ai/codex-us
 import { resolveCodexExecutable } from "../electron/ai/codex-executable.mjs";
 import { loadOpenRouterUsage } from "../electron/ai/openrouter-usage.mjs";
 import { loadAntigravityUsage } from "../electron/ai/antigravity-usage.mjs";
+import { createGrokProvider } from "../electron/ai/grok-provider.mjs";
 import { loadClaudeCodeUsage } from "../electron/ai/claude-code-usage.mjs";
 import { FEATURED_PROVIDER_IDS, migrateProviderId, providerDefinition, providerReadyToRun } from "../electron/ai/provider-registry.mjs";
 import { createPiHost, envApiKey, piProviderStatusShape, serializePiCredential } from "../electron/ai/pi-host.mjs";
@@ -41,6 +42,7 @@ import { repairInlineCanvases } from "../electron/canvases/inline-canvas-repair.
 import { createLocalSqliteWorkspaceProvider } from "../electron/workspace-providers/local-sqlite.mjs";
 import { createWorkspaceProviderRegistry } from "../electron/workspace-providers/registry.mjs";
 import { createWorkspaceSkillAuthor, loadWorkspaceSkillPlugins } from "../electron/workspace-providers/workspace-skills.mjs";
+import { threadTopic } from "../electron/learning/memory-passes.mjs";
 import { reviewCompletedRun } from "../electron/learning/learning-reviewer.mjs";
 import { createSkillEditor } from "../electron/learning/skill-edits.mjs";
 import { createSkillUsageTracker } from "../electron/learning/skill-usage.mjs";
@@ -411,6 +413,7 @@ async function runAgent({
   modelCatalog,
   piHost,
   aiStatus = {},
+  grok,
   workspaceSkillAuthor,
   skillEditor,
   onSession = () => {},
@@ -451,7 +454,7 @@ async function runAgent({
       mcpToolCatalog.record(mcpRuntime.tools);
     }
     const claudeCode = isClaudeCodeProvider(aiConfig.providerId);
-    const runRuntime = claudeCode ? runClaudeCodeAgent : runPiAgent;
+    const runRuntime = aiConfig.providerId === "grok-build" ? grok.run : claudeCode ? runClaudeCodeAgent : runPiAgent;
     if (claudeCode) claudeCodeRuns.add(body.runId);
     await browserEnabledLoaded;
     const browserRuntime = browserEnabled
@@ -483,7 +486,7 @@ async function runAgent({
       },
       workingDirectory,
       userDataPath: SUPPORT_DIR,
-      ...(claudeCode
+      ...(claudeCode || aiConfig.providerId === "grok-build"
         ? {
           executablePath: claudeCodeStatus.current().executable,
           imageRuntime: createConnectedImageGenerationRuntime({
@@ -502,7 +505,7 @@ async function runAgent({
       bundledSkillsRoot: bundledSkillsRoot(DESKTOP_ROOT),
       permissionMode: body.permissionMode,
       onPermissionRequest: (payload) => onEvent(payload),
-      waitForPermission: ({ permissionId } = {}) => toolPermissions.wait(body.runId, { signal, id: permissionId }),
+      waitForPermission: ({ permissionId } = {}, permissionSignal = signal) => toolPermissions.wait(body.runId, { signal: permissionSignal, id: permissionId }),
       reviewPermission: createPermissionReviewer({
         request,
         cwd: workingDirectory,
@@ -786,7 +789,15 @@ export function orgoDevPlugin() {
     return piHostPromise;
   }
 
+  const grok = createGrokProvider({
+    readKey: () => readSavedValue("com.orbit.grok-build-api-key", ""),
+    saveKey: key => saveValue("com.orbit.grok-build-api-key", key, "Grok Build credential"),
+    clearKey: () => deleteValue("com.orbit.grok-build-api-key"),
+    openExternal: openAuthorizationUrl,
+  });
+
   async function refreshPiSnapshot({ force = false } = {}) {
+    await grok.refresh({ force });
     piSnapshot = await refreshProviderStatus({
       force,
       claudeCodeStatus,
@@ -805,6 +816,9 @@ export function orgoDevPlugin() {
     const group = (status.providerGroups || []).find((item) => item.id === requestedProviderId);
     const models = group?.models?.length ? group.models : (status.models || []);
     const requestedModel = body.model || status.model;
+    if (requestedProviderId === "grok-build" && body.model && !group?.models.some(option => option.value === body.model)) {
+      throw new Error("Choose a connected Grok Build model in Settings.");
+    }
     const model = models.some((option) => option.value === requestedModel) ? requestedModel : (models[0]?.value || status.model);
     return { providerId: requestedProviderId, model, models };
   }
@@ -814,10 +828,10 @@ export function orgoDevPlugin() {
       providerId: migrateProviderId(aiConfig?.providerId || piSnapshot.providerId),
       model: aiConfig?.model || piSnapshot.model,
     };
-    return withClaudeCodeStatus(piProviderStatusShape({
+    return grok.status(withClaudeCodeStatus(piProviderStatusShape({
       ...piSnapshot,
       ...selection,
-    }), { ...claudeCodeStatus.current(), update: claudeCodeUpdater.state() }, selection);
+    }), { ...claudeCodeStatus.current(), update: claudeCodeUpdater.state() }, selection), selection);
   }
 
   async function aiStatus() {
@@ -826,10 +840,10 @@ export function orgoDevPlugin() {
       providerId: migrateProviderId(aiConfig.providerId || piSnapshot.providerId),
       model: aiConfig.model || piSnapshot.model,
     };
-    return withClaudeCodeStatus(piProviderStatusShape({
+    return grok.status(withClaudeCodeStatus(piProviderStatusShape({
       ...piSnapshot,
       ...selection,
-    }), { ...claudeCodeStatus.current(), update: claudeCodeUpdater.state() }, selection);
+    }), { ...claudeCodeStatus.current(), update: claudeCodeUpdater.state() }, selection), selection);
   }
 
   return {
@@ -1449,6 +1463,14 @@ export function orgoDevPlugin() {
             const body = await readJson(request);
             const host = await ensurePiHost();
             try {
+              if (body.providerId === "grok-build") {
+                const model = await grok.configure({ apiKey: body.apiKey, action: body.action === "cancel" ? "cancel" : undefined });
+                if (model && body.makeDefault !== false) {
+                  aiConfig = { providerId: "grok-build", model, loaded: true };
+                  await persistAiConfig();
+                }
+                return sendJson(response, 200, await aiStatus());
+              }
               piSnapshot = await host.configure({
                 providerId: body.providerId,
                 apiKey: body.apiKey,
@@ -1457,6 +1479,14 @@ export function orgoDevPlugin() {
               });
               await persistAiConfig();
               return sendJson(response, 200, await aiStatus());
+            } catch (error) {
+              return sendJson(response, 400, { error: error.message });
+            }
+          }
+
+          if (request.method === "POST" && url.pathname === "/api/ai/grok-usage") {
+            try {
+              return sendJson(response, 200, await grok.usage());
             } catch (error) {
               return sendJson(response, 400, { error: error.message });
             }
@@ -1527,7 +1557,7 @@ export function orgoDevPlugin() {
             const body = await readJson(request);
             const host = await ensurePiHost();
             try {
-              piSnapshot = await host.selectModel({ providerId: body.providerId, model: body.model, extraGroups: claudeCodeProviderGroups(claudeCodeStatus.current()) });
+              piSnapshot = await host.selectModel({ providerId: body.providerId, model: body.model, extraGroups: [...claudeCodeProviderGroups(claudeCodeStatus.current()), ...grok.groups()] });
               await persistAiConfig();
               return sendJson(response, 200, await aiStatus());
             } catch (error) {
@@ -1556,7 +1586,13 @@ export function orgoDevPlugin() {
           if (request.method === "POST" && url.pathname === "/api/ai/sign-out") {
             const body = await readJson(request);
             const host = await ensurePiHost();
-            piSnapshot = await host.signOut(body.providerId);
+            if (body.providerId === "grok-build") {
+              await grok.configure({ action: "logout" });
+              if (aiConfig.providerId === "grok-build") {
+                const next = aiStatusSync().providerGroups.find(group => group.models?.length);
+                aiConfig = { providerId: next?.id || "openai-codex", model: next?.models[0].value || null, loaded: true };
+              }
+            } else piSnapshot = await host.signOut(body.providerId);
             await persistAiConfig();
             return sendJson(response, 200, await aiStatus());
           }
@@ -1659,7 +1695,7 @@ export function orgoDevPlugin() {
               let runBody = { ...body, searchProvider: DEFAULT_SEARCH_PROVIDER };
               let runPluginContext = pluginContext;
               // Every run gets the same workspace tools; a folder linked to a Project sends that Project as its binding.
-              const workspaceContext = await workspaceProviderRegistry.agentContext(body.workspaceBinding);
+              const workspaceContext = await workspaceProviderRegistry.agentContext(body.workspaceBinding, { topic: threadTopic(body) });
               runBody = { ...runBody, workspaceProviderId: workspaceContext.providerId };
               runPluginContext = {
                 ...pluginContext,
@@ -1677,6 +1713,7 @@ export function orgoDevPlugin() {
               const result = await runAgent({
                 body: runBody,
                 aiConfig: runRuntime,
+                grok,
                 pluginContext: runPluginContext,
                 signal: controller.signal,
                 onEvent: write,

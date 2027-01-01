@@ -85,7 +85,7 @@ export function chatTitleRuntimes({ providerId = "", model = "", cheapOnly = fal
  */
 export function connectedTitleProviderId(providerId = "", savedProviderIds = []) {
   const id = migrateProviderId(providerId);
-  const saved = (savedProviderIds || []).map(migrateProviderId).filter(Boolean);
+  const saved = (savedProviderIds || []).map(migrateProviderId).filter(id => id && id !== "grok-build");
   if (id && (id === "claude-code" || saved.includes(id))) return id;
   return saved.find((candidate) => candidate !== "claude-code") || (saved.includes("claude-code") ? "claude-code" : "");
 }

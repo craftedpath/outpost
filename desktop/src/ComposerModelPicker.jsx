@@ -5,7 +5,7 @@ import { ModelCatalog, compactModelLabel } from "./ModelCatalog";
 import { MotionPresence } from "./Motion";
 import { smartPopupPosition } from "./popupPlacement";
 import { PopupSurface } from "./PopupSurface";
-import { MODEL_EFFORTS } from "./modeModels.js";
+import { MODEL_EFFORTS, modelEffortOptions } from "./modeModels.js";
 import { modelSpeedAvailability } from "./modelSpeed.js";
 
 export { MODEL_EFFORTS };
@@ -45,7 +45,9 @@ export function ComposerModelPicker({
   const availability = speedAvailability || selected?.speedAvailability || modelSpeedAvailability(selected || {});
   const supportsFast = availability.status === "supported";
   const showSpeed = Boolean(selected) && supportsFast;
-  const pane = requestedPane === "speed" && !showSpeed ? null : requestedPane;
+  const effortOptions = modelEffortOptions(selected);
+  const showEffort = effortOptions.length > 0;
+  const pane = (requestedPane === "speed" && !showSpeed) || (requestedPane === "effort" && !showEffort) ? null : requestedPane;
   const effectiveSpeed = supportsFast ? speed : "standard";
   const showLightning = supportsFast && speed === "fast";
 
@@ -134,9 +136,9 @@ export function ComposerModelPicker({
     if (selected && !supportsFast && speed === "fast") onSpeedChange("standard");
   }, [selected, supportsFast, speed, onSpeedChange]);
 
-  const activeOptions = pane === "effort" ? MODEL_EFFORTS : MODEL_SPEEDS;
+  const activeOptions = pane === "effort" ? effortOptions : MODEL_SPEEDS;
   const activeValue = pane === "effort" ? effort : effectiveSpeed;
-  const effortLabel = MODEL_EFFORTS.find((item) => item.value === effort)?.label || "Medium";
+  const effortLabel = effortOptions.find((item) => item.value === effort)?.label || (selected?.providerId === "grok-build" ? "Default" : "Medium");
 
   return (
     <div className={`composer-model-picker${open ? " is-open" : ""}`} ref={rootRef}>
@@ -151,13 +153,13 @@ export function ComposerModelPicker({
           setPane(null);
           setOpen((current) => !current);
         }}
-        aria-label={`Choose model and provider${selected ? `, current model ${selected.label} on ${selected.providerLabel}, ${effortLabel} effort${showSpeed ? `, ${effectiveSpeed === "fast" ? "Fast speed requested" : "Standard speed"}` : ""}` : ""}`}
+        aria-label={`Choose model and provider${selected ? `, current model ${selected.label} on ${selected.providerLabel}${showEffort ? `, ${effortLabel} effort` : ""}${showSpeed ? `, ${effectiveSpeed === "fast" ? "Fast speed requested" : "Standard speed"}` : ""}` : ""}`}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
         {showLightning && <Lightning size={12} weight="fill" />}
         <strong>{selected ? compactModelLabel(selected.name || selected.label) : "No model"}</strong>
-        <span className="composer-model-picker__effort">{effortLabel}</span>
+        {showEffort && <span className="composer-model-picker__effort">{effortLabel}</span>}
         <CaretDown size={14} weight="bold" />
       </button>
 
@@ -166,7 +168,7 @@ export function ComposerModelPicker({
           <div className="composer-model-picker__body">
             <div className="composer-model-picker__sections" role="tablist" aria-label="Model controls">
               <button type="button" className={pane === "model" ? "is-selected" : ""} onPointerEnter={() => setPane("model")} onFocus={() => setPane("model")} onClick={() => setPane("model")}><strong>Model</strong><span>{selected ? compactModelLabel(selected.label) : "None"}<CaretRight size={14} /></span></button>
-              <button type="button" className={pane === "effort" ? "is-selected" : ""} onPointerEnter={() => setPane("effort")} onFocus={() => setPane("effort")} onClick={() => setPane("effort")}><strong>Effort</strong><span>{MODEL_EFFORTS.find((item) => item.value === effort)?.label}<CaretRight size={14} /></span></button>
+              {showEffort && <button type="button" className={pane === "effort" ? "is-selected" : ""} onPointerEnter={() => setPane("effort")} onFocus={() => setPane("effort")} onClick={() => setPane("effort")}><strong>Effort</strong><span>{effortLabel}<CaretRight size={14} /></span></button>}
               {showSpeed && <button type="button" className={pane === "speed" ? "is-selected" : ""} onPointerEnter={() => setPane("speed")} onFocus={() => setPane("speed")} onClick={() => setPane("speed")}><strong>Speed</strong><span>{MODEL_SPEEDS.find((item) => item.value === effectiveSpeed)?.label}<CaretRight size={14} /></span></button>}
             </div>
 

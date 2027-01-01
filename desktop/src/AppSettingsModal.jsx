@@ -1,5 +1,6 @@
 import { BrowserUseSettings } from "./BrowserUseSettings";
 import { ComputerUseSettings } from "./ComputerUseSettings";
+import { DictationSettings } from "./DictationSettings";
 import { PROVIDER_SECTIONS, providerSectionId } from "./providerSections.js";
 import { BrowserExtensionsSettings } from "./BrowserExtensionsSettings";
 import {
@@ -20,6 +21,7 @@ import {
   Key,
   Keyboard,
   MagnifyingGlass,
+  Microphone,
   Palette,
   Plugs,
   ShieldCheck,
@@ -45,7 +47,8 @@ import { COMPLETION_SOUND_OPTIONS, normalizeCompletionSound } from "./completion
 import { ACCENT_COLORS, normalizeAccentColor } from "./accentColor";
 import { codexSetupState } from "./codexSetup";
 import { CodexSetupSteps } from "./CodexSetupSteps";
-import { AI_PROVIDERS, ANTIGRAVITY_PROVIDER, providerDefinition } from "../electron/ai/provider-registry.mjs";
+import { configure as configureBrowserProvider } from "./browserAiProviderClient.js";
+import { AI_PROVIDERS, ANTIGRAVITY_PROVIDER, GROK_PROVIDER, providerDefinition } from "../electron/ai/provider-registry.mjs";
 import { CLAUDE_CODE_LOGIN_COMMAND, CLAUDE_CODE_PROVIDER } from "../electron/ai/claude-code-provider.mjs";
 import { browserUseConnected } from "../electron/computers/computer-driver.mjs";
 import { CODE_SESSION_SCOPE_OPTIONS, normalizeCodeSessionScope } from "./codePane";
@@ -79,6 +82,7 @@ const sectionGroups = [
       { id: "secrets", label: "Secrets", icon: Key },
       { id: "browser", label: "Browser Use", icon: Globe },
       { id: "computer", label: "Computer Use", icon: Desktop },
+      { id: "dictation", label: "Dictation", icon: Microphone },
       { id: "code", label: "Folders", icon: Code },
       { id: "cloud", label: "Cloud", icon: Cloud },
     ],
@@ -353,6 +357,17 @@ function AiProviderAccount({
   onSignOut,
 }) {
   const [apiKey, setApiKey] = useState("");
+  const [useKey, setUseKey] = useState(false);
+  const grok = provider.value === GROK_PROVIDER.value;
+  const keyForm = provider.requiresApiKey || (grok && useKey);
+  function switchLogin() {
+    setApiKey("");
+    setUseKey(current => !current);
+  }
+  function cancelLogin() {
+    if (window.outpost) return window.outpost.configureAiProvider({ providerId: provider.value, action: "cancel" });
+    return configureBrowserProvider(provider.value, "", { action: "cancel", makeDefault: false });
+  }
   const [open, setOpen] = useState(false);
   const showError = Boolean(aiConfigState.error && aiConfigState.providerId === provider.value);
   const signingOut = actionPending && aiConfigState.action === "signing-out";
@@ -370,7 +385,7 @@ function AiProviderAccount({
       providerId: provider.value,
       apiKey,
     });
-    if (result) setApiKey("");
+    if (result) { setApiKey(""); setUseKey(false); }
   }
 
   async function disconnect() {
@@ -401,7 +416,7 @@ function AiProviderAccount({
       open={open}
       onToggle={() => setOpen((current) => !current)}
     >
-      {provider.requiresConnection && (isConnected || actionPending ? (
+      {provider.requiresConnection && !keyForm && (isConnected || actionPending ? (
         <form className="ai-provider-connection" onSubmit={submit}>
           <span className={`ai-provider-connection__status${actionPending ? " is-pending" : ""}`} role="status" aria-live="polite" aria-atomic="true">
             {actionPending && <CircleNotch size={16} className="is-spinning" />}
@@ -413,6 +428,7 @@ function AiProviderAccount({
               {disconnectButton}
             </span>
           )}
+          {grok && actionPending && !signingOut && <Button type="button" variant="text" onClick={cancelLogin}>Cancel</Button>}
           {codex && isConnected && !actionPending && (
             <small className="ai-provider-form__hint">OpenAI decides which models each ChatGPT plan gets. New ones appear in the model menu on their own.{codexUpdate && ` ${codexUpdate} Outpost keeps Codex current with its own updater.`}</small>
           )}
@@ -426,12 +442,15 @@ function AiProviderAccount({
         </form>
       ))}
 
-      {provider.requiresApiKey && (
+      {grok && !actionPending && (
+        <Button type="button" variant="text" onClick={switchLogin}>{useKey ? "Use browser sign-in" : "Use API key"}</Button>
+      )}
+      {keyForm && (
         <form className="ai-provider-form" onSubmit={submit}>
           <Field label="API key">
             <Input kind="short" type="password" mono value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder={isConnected ? savedKeyMask : provider.apiKeyPlaceholder} autoComplete="off" autoFocus={!isConnected} disabled={signingOut} />
           </Field>
-          <Button variant="primary" type="submit" disabled={aiConfigState.saving || (!apiKey.trim() && !isConnected)}>
+          <Button variant="primary" type="submit" disabled={aiConfigState.saving || (!apiKey.trim() && (grok || !isConnected))}>
             {actionPending && !signingOut ? "Verifying…" : isConnected ? "Update key" : "Connect"}
           </Button>
           {isConnected && (signingOut ? <small role="status">Disconnecting…</small> : disconnectButton)}
@@ -600,6 +619,7 @@ function formatUsageDay(value) {
 }
 
 const usageSources = [
+  { value: "grok-build", label: "Grok Build", description: "Plan usage" },
   { value: "google-antigravity", label: "Antigravity", description: "Google account quota" },
   { value: "claude-code", label: "Claude Code", description: "Claude plan limits" },
   { value: "openai-codex", label: "Codex", description: "ChatGPT account usage" },
@@ -693,6 +713,10 @@ export function AppSettingsPane({
     }
   }
   const activeSection = resolveSettingsSection(section);
+  const grokReady = savedProviderIds.has("grok-build");
+  const grokUsage = useProviderUsage("grok-build", {
+    available: grokReady && activeSection === "usage" && usageSource === "grok-build",
+  });
   const antigravityReady = savedProviderIds.has("google-antigravity");
   const agyUsage = useProviderUsage("google-antigravity", {
     available: antigravityReady && activeSection === "usage" && usageSource === "google-antigravity",
@@ -762,7 +786,7 @@ export function AppSettingsPane({
                     return (
                       <AiProviderAccount
                         key={provider.value}
-                        provider={provider}
+                        provider={provider === GROK_PROVIDER && aiConnection.grok?.error ? { ...provider, description: aiConnection.grok.error } : provider}
                         isConnected={isConnected}
                         isInUse={aiConnection.providerId === provider.value}
                         actionPending={aiConfigState.saving && aiConfigState.providerId === provider.value}
@@ -812,6 +836,8 @@ export function AppSettingsPane({
         )}
 
         {activeSection === "computer" && <ComputerUseSettings onOpenPermissions={() => onSectionChange("permissions")} />}
+
+        {activeSection === "dictation" && <DictationSettings />}
 
         {activeSection === "extensions" && <BrowserExtensionsSettings onOpenInBrowser={onOpenInBrowser} />}
 
@@ -865,6 +891,14 @@ export function AppSettingsPane({
                 <CustomSelect label="Source" variant="plain" value={usageSource} options={labelOnly(usageSources)} onChange={onUsageSourceChange} />
               </SettingRow>
             </div>
+            {usageSource === "grok-build" && (
+              <div className="usage-panel" aria-label="Grok Build usage">
+                <div className="usage-panel__heading"><span><strong>Grok Build</strong><small>Current billing period</small></span><Button variant="text" disabled={!grokReady || grokUsage.loading} onClick={() => grokUsage.refresh({ force: true })}>{grokUsage.loading ? "Loading…" : "Refresh"}</Button></div>
+                {!grokReady && <p className="usage-panel__empty">Connect Grok Build in Providers to see usage.</p>}
+                {grokUsage.error && <p role="alert">{grokUsage.error}</p>}
+                {grokUsage.summary && <UsageMeterList rows={grokUsage.summary.rows} />}
+              </div>
+            )}
             {usageSource === "google-antigravity" && (
               <div className="usage-panel" aria-label="Antigravity quota">
                 <div className="usage-panel__heading"><span><strong>Antigravity</strong><small>Google account quota</small></span><Button variant="text" disabled={!antigravityReady || agyUsage.loading} onClick={() => agyUsage.refresh({ force: true })}>{agyUsage.loading ? "Loading…" : "Refresh"}</Button></div>

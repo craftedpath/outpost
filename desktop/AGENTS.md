@@ -31,6 +31,7 @@ Settled decisions, with the reasons and the QA page each was chosen on, are in `
 | Transcript, activity, scrolling, images, goals, reply buttons | `chat.md` |
 | Tool permissions and decision cards | `permissions-and-prompts.md` |
 | Composer, queue, steering, mentions, suggestions | `composer-and-queue.md` |
+| Dictation: composer wave, floating strip, native helper, speech models | `dictation.md` |
 | Providers, model pickers, fallback, usage | `models-and-usage.md` |
 | Settings pages | `settings.md` |
 | First-run setup | `onboarding.md` |

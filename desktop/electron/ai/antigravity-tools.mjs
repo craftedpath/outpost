@@ -17,15 +17,15 @@ import { activityForPiTool, toolDisplayInfo, viewedImageDataUrl } from "./pi-eve
 import { outpostToolResultToPi } from "./pi-tools.mjs";
 import { sandboxedPiBashTool, sandboxWritableRoots, seatbeltProfile, writeSeatbeltProfile } from "./shell-sandbox.mjs";
 
-function outpostFileTools(cwd, { sandboxed, protectedPaths }) {
+function outpostFileTools(cwd, { sandboxed, protectedPaths, secretEnv }) {
   const files = [
     createReadToolDefinition, createWriteToolDefinition, createEditToolDefinition,
     createGrepToolDefinition, createFindToolDefinition, createLsToolDefinition,
   ].map((create) => create(cwd));
   const bash = sandboxed ? sandboxedPiBashTool(cwd, {
-    createBashToolDefinition,
+    createBashToolDefinition, env: secretEnv,
     profilePath: writeSeatbeltProfile(seatbeltProfile({ writableRoots: sandboxWritableRoots({ cwd }), deniedReads: protectedPaths })),
-  }) : createBashToolDefinition(cwd, { exposeSessionEnvironment: false });
+  }) : createBashToolDefinition(cwd, { exposeSessionEnvironment: false, ...(secretEnv && { spawnHook: context => ({ ...context, env: { ...context.env, ...secretEnv } }) }) });
   return [bash, ...files];
 }
 
@@ -89,11 +89,16 @@ function toolFailure(text) {
   return { isError: true, content: [{ type: "text", text }] };
 }
 
-/** A per-turn MCP endpoint, bound to loopback and accessible only to this ACP child. */
-export async function startAntigravityTools({
+export function startAntigravityTools(options) {
+  return startOutpostTools({ ...options, mapSchema: geminiCompatibleSchema });
+}
+
+/** Only the current turn receives the bearer token for this loopback server. */
+export async function startOutpostTools({
+  mapSchema = schema => schema, secretRedactor, secretEnv,
   cwd, runtimes, gate, sandboxed, protectedPaths, signal, onEvent, onToolResult, onDenied,
 }) {
-  const entries = new Map(outpostFileTools(cwd, { sandboxed, protectedPaths }).map((tool) => [tool.name, { tool }]));
+  const entries = new Map(outpostFileTools(cwd, { sandboxed, protectedPaths, secretEnv }).map((tool) => [tool.name, { tool }]));
   for (const runtime of runtimes) {
     for (const tool of runtime?.tools || []) {
       if (!entries.has(tool.name)) entries.set(tool.name, { tool, runtime });
@@ -105,7 +110,7 @@ export async function startAntigravityTools({
   };
   const tools = [...entries.values()].map(({ tool }) => ({
     name: tool.name, description: compactDescription(tool),
-    inputSchema: geminiCompatibleSchema(tool.parameters || { type: "object" }),
+    inputSchema: mapSchema(tool.parameters || { type: "object" }),
   }));
   const displayInfo = toolDisplayInfo(runtimes);
   const describeActivity = (toolName, toolInput, toolResult = null) => {
@@ -168,11 +173,11 @@ export async function startAntigravityTools({
           ...(viewed ? { dataUrl: viewed } : {}),
         },
       });
-      return { content, isError };
+      return { content: secretRedactor ? secretRedactor.deep(content) : content, isError };
     } catch (error) {
       const text = error.message || "Outpost tool failed.";
       onEvent({ type: "activity", activity: { ...activity, id, ...(filePath ? { filePath } : {}), status: "failed", error: text, durationMs: Date.now() - started } });
-      return toolFailure(text);
+      return toolFailure(secretRedactor ? secretRedactor.text(text) : text);
     }
   }
 

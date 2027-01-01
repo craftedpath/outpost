@@ -159,6 +159,29 @@ test("local stdio MCP server exposes orbitos tools against SQLite", async () => 
   }
 });
 
+test("Today keeps completed Todos until local midnight even when UTC has rolled over", async (t) => {
+  const previousZone = process.env.TZ;
+  const provider = createLocalSqliteWorkspaceProvider({ dbPath: ":memory:" });
+  try {
+    process.env.TZ = "America/New_York";
+    t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-01T04:59:59Z") });
+    await provider.createRecord("work", { title: "Finished", data: { status: "Done" } });
+    const evening = await provider.listToday();
+    assert.equal(evening.date, "2026-12-31");
+    assert.deepEqual(evening.items.map(item => item.title), ["Finished"]);
+    assert.equal(evening.summary.open, 0);
+
+    t.mock.timers.tick(1000);
+    const midnight = await provider.listToday();
+    assert.equal(midnight.date, "2027-01-01");
+    assert.equal(midnight.summary.total, 0);
+  } finally {
+    if (previousZone === undefined) delete process.env.TZ;
+    else process.env.TZ = previousZone;
+    provider.close();
+  }
+});
+
 test("Today counts open Todos that are overdue, due today and due this week", async () => {
   const dir = mkdtempSync(join(tmpdir(), "orbit-local-today-"));
   const provider = createLocalSqliteWorkspaceProvider({ dbPath: join(dir, "workspace.sqlite") });

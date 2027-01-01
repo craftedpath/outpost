@@ -1,34 +1,44 @@
-import { CheckCircle, Target, X } from "@phosphor-icons/react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { CheckCircle, Hand, Infinity as Loop, PauseCircle, Target, WarningCircle, X } from "@phosphor-icons/react";
+import { DomeMark } from "./DomeMark";
 import { InlineEvent } from "./InlineEvent";
-import { goalDetail, goalFooterText, goalHeadline } from "./goalStatus.js";
+import { goalFooterText } from "./goalStatus.js";
+import { composerRunMarker, markerDuration } from "./composerRunMarker.js";
 
-/**
- * The thread's `/goal` as a tab on the composer: the condition while Claude
- * Code keeps working toward it, then whether it was met or cleared. Why the
- * last check failed lives in the tooltip, so the tab stays one line.
- */
-export function ComposerGoal({ goal, now = Date.now(), working = false, onClear, onDismiss }) {
-  if (!goal || goal.status === "none") return null;
-  const active = goal.status === "active";
-  const Icon = goal.status === "met" ? CheckCircle : Target;
-  const headline = goalHeadline(goal);
-  const tooltip = [`${headline}: ${goal.condition}`, active && goal.lastReason ? `Not yet: ${goal.lastReason}` : ""].filter(Boolean).join("\n");
+function MarkerTime({ start, end, running }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [running, start]);
+  if (!start || (!running && !end)) return null;
+  return <span className="run-marker__time">{markerDuration((running ? now : end) - start)}</span>;
+}
+
+/** Keep draft and clock updates local to the composer. */
+export function ComposerRunMarker({ draftStore, ...props }) {
+  const draft = useSyncExternalStore(draftStore.subscribe, draftStore.get);
+  return <ComposerGoal {...props} draft={draft} />;
+}
+
+export function ComposerGoal({ onClear, onDismiss, ...props }) {
+  const marker = composerRunMarker(props);
+  if (!marker) return null;
+  const { mode, label, detail, state, start, end, action } = marker;
+  const Icon = mode === "Persistent" ? Loop : Target;
+  const running = state === "running";
+  const Status = state === "waiting" ? Hand : ["met", "completed"].includes(state) ? CheckCircle
+    : ["failed", "blocked", "usageLimited", "budgetLimited"].includes(state) ? WarningCircle : PauseCircle;
   return (
-    <section className={`composer-goal is-${goal.status}${active && working ? " is-working" : ""}`} aria-label={`${headline}: ${goal.condition}`} title={tooltip} aria-live="polite">
-      <div className="composer-goal__row">
-        <Icon className="composer-goal__icon" size={14} weight={goal.status === "met" ? "fill" : "regular"} aria-hidden="true" />
-        <span className="composer-goal__headline">{headline}</span>
-        <span className="composer-goal__condition">{goal.condition}</span>
-        <span className="composer-goal__detail">{goalDetail(goal, now)}</span>
-        {/* A met or cleared goal always shows its X; Clear opens on hover and pushes the goal left. */}
-        <span className="composer-goal__actions">
-          {active ? (
-            <button type="button" className="composer-goal__action" onClick={onClear}>Clear</button>
-          ) : (
-            <button type="button" className="composer-goal__icon-button" onClick={onDismiss} aria-label="Dismiss goal"><X size={12} /></button>
-          )}
-        </span>
-      </div>
+    <section className="run-marker" title={[detail, label].filter(Boolean).join("\n")} aria-label={detail || mode}>
+      <span className="run-marker__badge"><Icon size={16} weight="bold" aria-hidden="true" />{mode}</span>
+      {running ? <DomeMark working small /> : state !== "draft" && <Status size={14} aria-hidden="true" />}
+      <span className="run-marker__label" role="status">{label}</span>
+      <MarkerTime start={start} end={end} running={running || state === "waiting"} />
+      {action === "clear" && <button type="button" onClick={onClear}>Clear</button>}
+      {action === "dismiss" && <button type="button" aria-label={`Dismiss ${mode}`} onClick={() => onDismiss(mode)}><X size={12} /></button>}
     </section>
   );
 }
@@ -45,7 +55,7 @@ export function GoalFooterNote({ goal }) {
   );
 }
 
-/** Command confirmations share the attached event treatment; the active goal tab stays separate. */
+/** Command confirmations share the attached event treatment; the activity line stays separate. */
 export function GoalEventMessage({ message }) {
   return <InlineEvent label={message.text} className="goal-event" kind={message.text === "Goal cleared" ? "goal-cleared" : "goal"} />;
 }

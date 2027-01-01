@@ -1,0 +1,75 @@
+---
+import AppScene from '@/components/home/app-scene';
+import DownloadButton from '@/components/download-button';
+import DownloadTerms from '@/components/download-terms';
+import Footer from '@/components/footer';
+import MarketingHeader from '@/components/marketing-header';
+import Base from '@/layouts/Base.astro';
+import { comparisons, type Comparison } from '@/lib/comparisons';
+import { downloadRequirements, downloadUrl } from '@/lib/download';
+import { repositoryUrl } from '@/lib/site';
+import '@/styles/app-scene.css';
+import '@/styles/compare.css';
+
+export function getStaticPaths() {
+    return comparisons.map((page) => ({ params: { comparison: page.slug }, props: page }));
+}
+
+const page = Astro.props as Comparison;
+const requires = downloadUrl ? `Requires ${downloadRequirements}` : 'Coming soon to Mac';
+const steps = [
+    ['Download Outpost', 'There is no Outpost account to create. Open the app and start.'],
+    ['Connect your agents', 'If Claude Code or Codex is already signed in on your Mac, Outpost uses that sign-in. You can also add an API key.'],
+    ['Open the same folder', page.move],
+];
+---
+
+<Base title={page.title} description={page.description} canonical={new URL(`/${page.slug}`, Astro.site).href}>
+    <div class="outpost-home">
+        <a class="sr-only focus:not-sr-only" href="#main">Skip to content</a>
+        <MarketingHeader />
+        <main id="main" class="vs-main">
+            <h1>{page.heading}</h1>
+            <p class="vs-lede">{page.lede}</p>
+            <div class="op-actions"><DownloadButton large /><span>{requires}<DownloadTerms /></span></div>
+            <div class="vs-app"><AppScene beat={page.scene} t={1} /></div>
+
+            {page.sections.map(({ title, paragraphs }) => (
+                <section class="vs-section"><h2>{title}</h2>{paragraphs.map((text) => <p>{text}</p>)}</section>
+            ))}
+
+            <section class="vs-section">
+                <h2>Outpost and {page.name}, side by side</h2>
+                <table class="vs-table">
+                    <thead><tr><th scope="col"><span class="sr-only">Compare</span></th><th scope="col">Outpost</th><th scope="col">{page.name}</th></tr></thead>
+                    <tbody>
+                        {page.rows.map(([name, ours, theirs]) => <tr><th scope="row">{name}</th><td data-app="Outpost">{ours}</td><td data-app={page.name}>{theirs}</td></tr>)}
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="vs-section vs-pick">
+                <div><h2>Choose Outpost if</h2><ul>{page.outpostIf.map((line) => <li>{line}</li>)}</ul></div>
+                <div><h2>Choose {page.name} if</h2><ul>{page.otherIf.map((line) => <li>{line}</li>)}</ul></div>
+            </section>
+
+            <section class="vs-section">
+                <h2>Try it on a repo you already have.</h2>
+                <div class="vs-steps">{steps.map(([name, detail]) => <div><h3>{name}</h3><p>{detail}</p></div>)}</div>
+                <div class="op-actions"><DownloadButton large /><a href={repositoryUrl}>Read the source on GitHub</a><DownloadTerms /></div>
+            </section>
+
+            <section class="vs-section">
+                <h2>Common questions</h2>
+                <dl class="vs-questions">{page.questions.map(([question, answer]) => <div><dt>{question}</dt><dd>{answer}</dd></div>)}</dl>
+            </section>
+
+            <p class="vs-note">
+                We make Outpost, so check our work. We read these {page.name} pages on {page.checked}:{' '}
+                {page.sources.map(([label, href], index) => <>{index > 0 && ', '}<a href={href}>{label}</a></>)}.
+                {' '}{page.legal} Outpost is not affiliated with it.
+            </p>
+        </main>
+        <Footer />
+    </div>
+</Base>

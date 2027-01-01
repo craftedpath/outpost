@@ -8,6 +8,9 @@ type LegalSection = {
     title: string;
     paragraphs: string[];
     bullets?: string[];
+    after?: string[];
+    /** Kentucky's KRS 355.2-316 asks for warranty disclaimers to be conspicuous. */
+    conspicuous?: boolean;
 };
 
 type LegalDocument = {
@@ -25,10 +28,10 @@ type Props = {
 export const legalDocuments: Record<DocumentKind, LegalDocument> = {
     terms: {
         title: 'Terms of use',
-        effectiveDate: 'December 29, 2026',
+        effectiveDate: 'December 31, 2026',
         description:
             'The terms that apply when you download, install, or use Outpost.',
-        lede: 'These terms cover the Outpost website and the Outpost app for Mac, including its agents, connected tools, and updates.',
+        lede: 'These terms cover the Outpost website, the Outpost app for Mac, and the Outpost iPhone app, including agents, connected tools, and updates.',
         sections: [
             {
                 id: 'agreement',
@@ -51,8 +54,10 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
                 id: 'your-mac',
                 title: '3. Your Mac, your accounts, and your data',
                 paragraphs: [
-                    'Outpost has no Outpost account. It runs on your Mac and keeps your workspace there. You are responsible for that Mac, for who can use it, and for backing up your data. We do not hold a copy of your workspace and cannot restore it if it is lost.',
+                    'Outpost has no Outpost account. It runs on your Mac and keeps your workspace there, apart from the copies described below that you choose to send elsewhere. You are responsible for that Mac, for who can use it, and for backing up your data. We do not hold a copy of your workspace and cannot restore it if it is lost.',
                     'Outpost works with AI providers and other services through accounts, subscriptions, and API keys that you supply. You are responsible for keeping them secure, for following each provider\'s terms, and for any fees those providers charge. Agents can use a lot of model capacity, so watch your usage and spending limits with each provider.',
+                    'If you set up cloud threads, Outpost runs those threads on machines in your own E2B account and copies project files there. You are responsible for that account and its charges, and for having the right to send those files to E2B. Spending figures and limits in Outpost are estimates. They can miss some costs, and work already running can go past a limit.',
+                    'The iPhone app works with a Mac you pair it with. Anyone who can use a paired phone can read chats and direct agents on that Mac, so protect the phone and remove its pairing if you lose it.',
                 ],
             },
             {
@@ -125,6 +130,7 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             {
                 id: 'disclaimers',
                 title: '11. Disclaimers',
+                conspicuous: true,
                 paragraphs: [
                     'To the fullest extent permitted by law, Outpost is provided "as is" and "as available." We disclaim implied warranties of merchantability, fitness for a particular purpose, title, and non-infringement. We do not promise that Outpost or AI output will be accurate, uninterrupted, secure, or error-free, or that content will never be lost.',
                     'Nothing in these terms limits a warranty or consumer right that law does not allow us to exclude.',
@@ -133,17 +139,22 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             {
                 id: 'liability',
                 title: '12. Limits of liability',
+                conspicuous: true,
                 paragraphs: [
-                    'To the fullest extent permitted by law, neither Outpost nor its suppliers will be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, data, goodwill, or business opportunities, even if told that those losses were possible. That includes losses caused by actions an agent takes and fees charged by AI providers or connected services.',
-                    'Our total liability for all claims arising out of or relating to Outpost will not exceed the greater of $100 or the amount you paid us for Outpost during the 12 months before the event giving rise to the claim. These limits do not apply where law prohibits them or to liability that cannot legally be limited.',
+                    'To the fullest extent permitted by law, neither Outpost nor its owners, employees, contractors, or suppliers will be liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, data, goodwill, or business opportunities, even if told that those losses were possible. That includes losses caused by actions an agent takes and fees charged by AI providers or connected services.',
+                    'The total liability of all of us together for all claims arising out of or relating to Outpost will not exceed the greater of $100 or the amount you paid us for Outpost during the 12 months before the event giving rise to the claim.',
+                    'These limits apply to every kind of claim, including breach of contract, breach of warranty, strict liability, and our own negligence or gross negligence. They apply even if a limited remedy fails of its essential purpose.',
+                    'These limits do not apply to fraud, to willful or wanton misconduct, to injury to a person where the law does not allow a limit, or to any other liability that the law does not allow us to limit.',
                 ],
             },
             {
                 id: 'general',
-                title: '13. Changes, disputes, and contact',
+                title: '13. Changes, governing law, and contact',
                 paragraphs: [
                     'We may update these terms as Outpost changes or the law requires. We will post the revised terms and update the effective date. If a change materially reduces your rights, we will provide reasonable notice when required. Continued use after the new terms take effect means you accept them.',
-                    'Before starting a formal dispute, you and Outpost agree to make a good-faith effort to resolve it informally for 30 days. These terms are the entire agreement about Outpost unless a written order or separate agreement says otherwise. If one provision cannot be enforced, the rest remain in effect. A failure to enforce a provision is not a waiver.',
+                    'Before starting a formal dispute, you and Outpost agree to make a good-faith effort to resolve it informally for 30 days.',
+                    'The laws of the Commonwealth of Kentucky and applicable United States federal law govern these terms and any dispute about them or Outpost, without regard to conflict of law rules. You and Outpost agree that the state and federal courts located in Kentucky have exclusive jurisdiction over those disputes, except that either of us may bring a qualifying claim in small claims court. If you are a consumer, this does not take away protections or a choice of court that the law where you live does not let you give up.',
+                    'These terms are the entire agreement about Outpost unless a written order or separate agreement says otherwise. If one provision cannot be enforced, the rest remain in effect. A failure to enforce a provision is not a waiver.',
                     'Send questions or legal notices to support@outpost.computer. Say that your message concerns the Terms of Use so it reaches the right person.',
                 ],
             },
@@ -151,17 +162,17 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
     },
     privacy: {
         title: 'Privacy notice',
-        effectiveDate: 'December 23, 2026',
+        effectiveDate: 'December 31, 2026',
         description:
-            'What the Outpost website and Mac app collect, what stays on your Mac, and what goes to the services you connect.',
-        lede: 'Outpost runs on your Mac. There is no Outpost account, and your workspace is not stored on our servers. This notice covers the little we do receive and where the rest of your data goes.',
+            'What the Outpost website and apps collect, what stays on your Mac, and what goes to the services you connect.',
+        lede: 'Outpost runs on your Mac. There is no Outpost account, and we do not store your workspace on our servers. This notice covers the little we do receive and where the rest of your data goes.',
         sections: [
             {
                 id: 'scope',
                 title: '1. Scope and responsibility',
                 paragraphs: [
-                    'This notice applies to the Outpost website and the Outpost app for Mac, which was called Orbit until December 2026. CraftedPath, LLC, the company that makes Outpost, referred to here as Outpost, we, or us, is responsible for the personal information described in section 3.',
-                    'Most of what you do in Outpost never reaches us. It stays on your Mac or goes straight from your Mac to a service you chose. Those services handle your data under their own terms and privacy notices.',
+                    'This notice applies to the Outpost website, the Outpost app for Mac, and the Outpost iPhone app. Outpost was called Orbit until December 2026. CraftedPath, LLC, the company that makes Outpost, referred to here as Outpost, we, or us, is responsible for the personal information described in section 3.',
+                    'Most of what you do in Outpost never reaches us. It stays on your devices or goes to services you chose. Those services handle your data under their own terms and privacy notices.',
                 ],
             },
             {
@@ -169,7 +180,8 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
                 title: '2. What stays on your Mac',
                 paragraphs: [
                     'Outpost keeps your workspace in a local database on your Mac. That includes projects, Todos, records, documents, memory, skills, schedules, conversations, and agent output. We cannot see it, and we do not keep a copy.',
-                    'API keys and sign-in tokens for the AI providers and services you connect are stored on your Mac, in the macOS Keychain where the system supports it. You do not create an Outpost account to use the app.',
+                    'API keys and sign-in tokens for the AI providers and services you connect are stored on your Mac and protected with the macOS Keychain where the system supports it. If you turn on certain cloud thread settings, a copy also goes to your E2B account, as section 7 explains. You do not create an Outpost account to use the app.',
+                    'If you use dictation, speech is turned into text on your Mac. The audio is not sent anywhere or saved to disk. The first time you set it up, Outpost downloads a speech model from Hugging Face, which sees the usual request details, such as your IP address. The text goes wherever you dictate it, such as a chat with an AI provider.',
                     'The app does not send us usage analytics, crash reports, or any workspace content.',
                 ],
             },
@@ -207,14 +219,39 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
                 id: 'ai-and-connections',
                 title: '6. AI models and connected services',
                 paragraphs: [
-                    'You choose which AI providers Outpost uses and sign in to them with your own account or API key. When an agent runs, your Mac sends the prompt and the context the request needs straight to that provider. That can include workspace records, files, code, and web pages. The request does not pass through our servers.',
+                    'You choose which AI providers Outpost uses and sign in to them with your own account or API key. When an agent runs, Outpost sends the prompt and the context the request needs to that provider. That can include workspace records, files, code, and web pages. The request goes from your Mac, or from your own cloud machine for a cloud thread. It does not pass through our servers.',
                     'The same applies to MCP servers, plugins, web search, and websites opened in the built-in browser. Outpost sends them what the task needs, and each one sees the usual request details, such as your IP address. Built-in web search sends your search queries to a search provider.',
                     "Each provider processes that information under its own terms and privacy notice. Review a provider's settings and policies before connecting it, especially before sending confidential or sensitive information.",
                 ],
             },
             {
+                id: 'cloud-threads',
+                title: '7. Cloud threads',
+                paragraphs: [
+                    'Cloud threads are off until you connect your own E2B account. A thread you run in the cloud works on a machine in that account, not on ours. These go to E2B:',
+                ],
+                bullets: [
+                    "a copy of the project's files and recent Git history, plus any ignored files and saved secrets that the project's cloud settings name;",
+                    'the prompts, conversation, and output of that thread;',
+                    'your Claude sign-in token, if you sign in to Claude Code on your cloud machine. It is kept on the machine and in a saved image in your E2B account; and',
+                    "a temporary ChatGPT access token or your AI provider's API key, only if you turn on that setting. E2B stores it as a secret and adds it to requests to that provider.",
+                ],
+                after: [
+                    "Merging or discarding a cloud thread's branch deletes its machine. Turning off the ChatGPT or API key setting deletes the stored copy. Outpost can only delete these while it can reach E2B, so check your E2B account if you need to be sure. E2B handles what it holds under its own terms and privacy notice.",
+                ],
+            },
+            {
+                id: 'iphone-app',
+                title: '8. The iPhone app',
+                paragraphs: [
+                    'The iPhone app pairs with your Mac and shows its projects and chats. The two connect over your local network, Tailscale, or a relay that you host. What they send each other is end-to-end encrypted, so a relay cannot read it. A relay can see connection details, such as IP addresses and times.',
+                    'The phone keeps its pairing keys in the iPhone Keychain and a copy of recent chats so they open quickly. Removing the paired Mac in the app deletes both. The camera is used to scan the pairing code.',
+                    'If you allow notifications, your Mac sends them through Apple. They carry a device token, a general message such as "A run finished.", counts of running and waiting chats, and identifiers for the Mac and chat. They do not include what the chat says.',
+                ],
+            },
+            {
                 id: 'google-and-other-accounts',
-                title: '7. Google and other accounts',
+                title: '9. Google and other accounts',
                 paragraphs: [
                     'Outpost can work with Google Drive, Google Calendar, Gmail, Slack, and similar accounts through a connector service or MCP server that you set up with your own account. That service runs the sign-in with Google or the other provider and holds the access tokens. We do not receive those tokens or the files, events, and messages they unlock.',
                     'When a request needs that data, your Mac fetches it through the connector and sends the relevant parts to the AI model you chose for the conversation. To stop access, disconnect the account in Outpost or in the connector service. You can also remove access from the account itself, such as at https://myaccount.google.com/permissions for Google.',
@@ -222,7 +259,7 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             },
             {
                 id: 'sharing',
-                title: '8. When we share information',
+                title: '10. When we share information',
                 paragraphs: [
                     'We share the information in section 3 only with:',
                 ],
@@ -234,14 +271,14 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             },
             {
                 id: 'sale-and-advertising',
-                title: '9. Sale and targeted advertising',
+                title: '11. Sale and targeted advertising',
                 paragraphs: [
                     'We do not sell personal information. We do not share personal information for cross-context behavioral advertising, and we do not serve ads.',
                 ],
             },
             {
                 id: 'retention',
-                title: '10. Retention and deletion',
+                title: '12. Retention and deletion',
                 paragraphs: [
                     'Request logs from the website and update server are kept for a limited time for security and troubleshooting. We keep emails for as long as needed to answer you, maintain business records, and meet legal obligations.',
                     'Your workspace stays on your Mac until you delete it. Deleting a record in Outpost removes it from the local database. To remove everything, quit Outpost, move the app to the Trash, and delete the Orbit folder in ~/Library/Application Support. The folder keeps the name the app had before December 2026. Saved keys can be removed in Keychain Access.',
@@ -250,7 +287,7 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             },
             {
                 id: 'security',
-                title: '11. Security',
+                title: '13. Security',
                 paragraphs: [
                     'Official builds of Outpost are signed with an Apple Developer ID and notarized by Apple, and updates are checked against that signature before they install. Connections to the website and update server use HTTPS.',
                     'Your workspace is as secure as the Mac it lives on. Protect your Mac with a password and disk encryption, keep API keys private, and review what an agent is allowed to do before granting it broad permissions. No software or service can guarantee absolute security.',
@@ -258,7 +295,7 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             },
             {
                 id: 'rights',
-                title: '12. Your choices and privacy rights',
+                title: '14. Your choices and privacy rights',
                 paragraphs: [
                     'Depending on where you live, you may have rights to know, access, correct, delete, or export personal information, and to object to or restrict certain processing. You may also complain to a data protection authority. We will not discriminate against you for exercising a legal privacy right.',
                     'To make a request about the information in section 3, email support@outpost.computer. We may need to verify your identity, and some information may be exempt or retained where law allows or requires it. For data held by an AI provider or connected service, contact that provider.',
@@ -266,21 +303,21 @@ export const legalDocuments: Record<DocumentKind, LegalDocument> = {
             },
             {
                 id: 'international',
-                title: '13. International data transfers',
+                title: '15. International data transfers',
                 paragraphs: [
                     'We operate from the United States, and our hosting provider runs servers in many countries. Website visits, downloads, update checks, and emails may be processed outside the country where you live. The AI providers and services you connect use their own transfer mechanisms.',
                 ],
             },
             {
                 id: 'children',
-                title: '14. Children',
+                title: '16. Children',
                 paragraphs: [
                     'Outpost is not directed to children under 18, and we do not knowingly collect personal information from them. If you believe a child has provided personal information, contact us so we can review and delete it as appropriate.',
                 ],
             },
             {
                 id: 'updates-and-contact',
-                title: '15. Updates and contact',
+                title: '17. Updates and contact',
                 paragraphs: [
                     'We may update this notice when our practices, the app, or legal obligations change. We will post the revised notice and update the effective date. We will provide additional notice when required by law.',
                     'For privacy questions or requests, email support@outpost.computer and say that your message is a privacy request.',
@@ -339,7 +376,9 @@ export default function Legal({ document }: Props) {
                                 <h2 className="text-xl font-semibold tracking-[-0.025em]">
                                     {section.title}
                                 </h2>
-                                <div className="mt-4 space-y-4 text-[15px] leading-7 text-[color:var(--outpost-ink-soft)]">
+                                <div
+                                    className={`mt-4 space-y-4 text-[15px] leading-7 ${section.conspicuous ? 'font-semibold text-[color:var(--outpost-ink)]' : 'text-[color:var(--outpost-ink-soft)]'}`}
+                                >
                                     {section.paragraphs.map((paragraph) => (
                                         <p key={paragraph}>{paragraph}</p>
                                     ))}
@@ -350,6 +389,9 @@ export default function Legal({ document }: Props) {
                                             ))}
                                         </ul>
                                     )}
+                                    {section.after?.map((paragraph) => (
+                                        <p key={paragraph}>{paragraph}</p>
+                                    ))}
                                 </div>
                             </section>
                         ))}

@@ -74,6 +74,9 @@
 .op-header nav { position: absolute; left: 50%; display: flex; gap: 34px; translate: -50%; color: var(--outpost-ink-soft); }
 .op-header nav a { display: flex; align-items: center; min-height: 44px; }
 .op-header nav a:hover { color: #fff; }
+.op-header-actions { display: flex; align-items: center; gap: 22px; }
+.op-source { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; color: var(--outpost-ink-soft); }
+.op-source:hover { color: #fff; }
 .op-brand { display: flex; align-items: center; gap: 11px; min-height: 44px; font-size: 21px; font-weight: 660; font-stretch: 114%; letter-spacing: -0.035em; }
 .op-brand svg { width: 28px; height: 28px; }
 
@@ -106,6 +109,7 @@
 .op-stars.is-near { background-position: 22% 40%; scale: -1 1; opacity: 0.46; }
 
 .op-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 20px var(--gutter) 28px; border-top: 1px solid var(--outpost-line); font-size: 14px; color: var(--outpost-ink-soft); }
+.op-foot nav { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 28px; }
 .op-foot span { margin-right: auto; }
 .op-foot a { display: flex; align-items: center; min-height: 44px; }
 .op-foot a:hover { color: #fff; }
@@ -116,6 +120,11 @@
 .op-lost h1 { font-size: clamp(48px, 9vw, 150px); }
 .op-lost p { margin: 28px 0 32px; font-size: 18px; color: var(--outpost-ink-soft); }
 
+/* The word would touch the homepage's centered links. */
+@media (max-width: 960px) {
+    .op-source span { display: none; }
+    .op-header-actions { gap: 8px; }
+}
 @media (max-width: 800px) {
     .op-header { height: 72px; }
     .op-header nav { display: none; }
@@ -125,3 +134,8 @@
     .dome-mark.is-working :is(.dome-mark__dome, .dome-mark__door) { animation: none; }
     .dome-mark.is-working .dome-mark__door { opacity: 1; }
 }
+
+/* The agreement line beside a download button. */
+.op-agree { display: block; }
+.op-agree a { color: var(--outpost-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.op-agree a:hover { text-decoration-thickness: 2px; }

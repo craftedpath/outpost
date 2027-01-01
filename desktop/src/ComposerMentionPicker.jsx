@@ -1,8 +1,9 @@
-import { Cube, Plug, PuzzlePiece, Users, X } from "@phosphor-icons/react";
+import { Cube, Infinity as Loop, Target, Plug, PuzzlePiece, Users, X } from "@phosphor-icons/react";
 import { PopupSurface } from "./PopupSurface";
 import { TeammateMentionBadge } from "./TeammateMentionBadge";
 
 function SuggestionIcon({ item }) {
+  if (item.kind === "command") return item.name === "/persistent" ? <Loop size={14} /> : <Target size={14} />;
   if (item.kind === "bot") return <Users size={14} />;
   if (item.kind === "skill") return <Cube size={14} />;
   if (item.kind === "mcp") return <Plug size={14} />;

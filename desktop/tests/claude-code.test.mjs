@@ -559,6 +559,9 @@ test("a run with no folder gets the same builtins and a fresh session seeds the 
 test("/goal reaches Claude Code as typed, and its goal events reach Outpost", async () => {
   assert.equal(claudeCodeGoalCommand("/goal tests pass\n\nUse the browser MCP server for this run."), "/goal tests pass", "Outpost's appended instructions stay out of the condition");
   assert.equal(claudeCodeGoalCommand("Set a /goal"), "");
+  assert.throws(() => claudeCodeGoalCommand("/persistent do this"), /Try \/goal/);
+  const draft = "/goal pass tests\n\nInclude mobile";
+  assert.equal(claudeCodeGoalSetEvent(draft + "\n\nExtra instructions", 5, draft).value.condition, "pass tests\n\nInclude mobile");
   assert.deepEqual(claudeCodeGoalSetEvent("/goal tests pass", 5).value, { condition: "tests pass", iterations: 0, set_at: 5, tokens_at_start: 0 });
   assert.deepEqual(claudeCodeGoalSetEvent("/goal clear"), { type: "goal", value: null }, "clearing does not wait for Claude Code, which may no longer hold the goal");
   assert.deepEqual(claudeCodeGoalSetEvent("/goal Stop"), { type: "goal", value: null });

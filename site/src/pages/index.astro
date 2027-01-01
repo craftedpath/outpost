@@ -3,7 +3,9 @@ import { Plus } from 'lucide-react';
 import Base from '@/layouts/Base.astro';
 import Brand from '@/components/brand';
 import DownloadButton from '@/components/download-button';
+import DownloadTerms from '@/components/download-terms';
 import Footer from '@/components/footer';
+import HeaderActions from '@/components/header-actions';
 import Night from '@/components/home/night';
 import { still, tour } from '@/components/home/station/scenes';
 import { downloadRequirements, downloadUrl } from '@/lib/download';
@@ -37,7 +39,7 @@ const percent = (value: number) => `${(value * 100).toFixed(3)}%`;
         <header class="op-header">
             <Brand />
             <nav aria-label="Main"><a href="#shift">Night shift</a><a href="#models">Models</a><a href="#mac">Your Mac</a><a href="#faq">FAQ</a></nav>
-            <DownloadButton />
+            <HeaderActions />
         </header>
         <noscript>
             <style is:inline>
@@ -67,7 +69,7 @@ const percent = (value: number) => `${(value * 100).toFixed(3)}%`;
                 <div class="op-intro">
                     <h1>Your agents<br />need a base.</h1>
                     <p>Projects, Todos, code, and every model you use, under one roof on your Mac.</p>
-                    <div class="op-actions"><DownloadButton large /><span>{requires}</span></div>
+                    <div class="op-actions"><DownloadButton large /><span>{requires}<DownloadTerms /></span></div>
                 </div>
             </section>
             <Night client:load />
@@ -98,7 +100,7 @@ const percent = (value: number) => `${(value * 100).toFixed(3)}%`;
                     <img class="op-flat" src={still('still-dawn')} alt="" loading="lazy" />
                     <canvas aria-hidden="true"></canvas>
                     <div class="op-shade"></div>
-                    <div class="op-dawn-copy"><h2>Set up your outpost.</h2><div><small>{requires}</small><DownloadButton large /></div></div>
+                    <div class="op-dawn-copy"><h2>Set up your outpost.</h2><div><small>{requires}<DownloadTerms /></small><DownloadButton large /></div></div>
                 </div>
             </section>
         </main>

@@ -8,9 +8,10 @@ function lowerFirst(text) {
 
 const MEMORY_GUIDANCE = [
   "Outpost is the only memory. Do not keep memory files anywhere else.",
-  "Memory is separate entries, each one topic with a one-line description. Entries under Always follow load in full. The rest are listed by description: before relying on one, read it with outpost-memory action=read name=<name>. Add record_id for a row's memory.",
+  "Memory is separate entries, each one topic with a one-line description. Entries under Always follow load in full. The rest are listed by description, closest to this thread first: before relying on one, read it with outpost-memory action=read name=<name>. Add record_id for a row's memory. The list can be partial, so when past work or decisions matter and nothing listed fits, look with action=search query=<words>, which covers every memory.",
   "Save what would help a future thread and cannot be found in the code, repo docs, or the workspace, using one of four types: user (who the user is), feedback (corrections and confirmed approaches), project (ongoing work and decisions), reference (where things live).",
-  "Check the list first. To change an entry use action=edit with exact old_text and new_text, and use action=create only for a new topic. Set expires_on on facts with an end date. Pin an entry only when it is a rule that must apply in every run.",
+  "Check the list and search first, because one topic is one entry. To change an entry use action=edit with exact old_text and new_text, and use action=create only for a new topic. Set expires_on on facts with an end date. Pin an entry only when it is a rule that must apply in every run.",
+  "Every change keeps the version it replaced. See them with action=history name=<name>, and undo a change or bring back an archived entry with action=restore.",
   "An entry records what was true when it was written, so verify anything that may have changed before acting on it. If a write warns that memory is long, unpin or shorten entries, and never delete facts that are still true. Never store transient task state or secrets.",
   "Entries, skills and routines written before December 2026 may name these tools orbitos-* and the built-in skills orbit-*. Use the outpost-* tool or skill with the same ending.",
 ].join(" ");
@@ -106,8 +107,11 @@ export function createWorkspaceProviderRegistry({ providers = [], now = () => Da
   return {
     status,
     invalidateStatus,
-    /** `upkeep` asks for memory upkeep notes, which only a new thread with the user present should get. */
-    async agentContext(binding = {}, { upkeep = false } = {}) {
+    /**
+     * `upkeep` asks for memory upkeep notes, which only a new thread with the user present should get.
+     * `topic` is what the thread is about, so the memory list starts with the entries closest to it.
+     */
+    async agentContext(binding = {}, { upkeep = false, topic = "" } = {}) {
       const current = await status();
       const requested = binding?.providerId
         ? current.providers.find((provider) => provider.id === binding.providerId)
@@ -120,7 +124,7 @@ export function createWorkspaceProviderRegistry({ providers = [], now = () => Da
       // Memory loads alongside the MCP definition; it is discarded if the workspace turns out to be unavailable.
       const recordIds = connected && binding?.providerId === connected.id ? bindingRecordIds(binding) : [];
       const memoryRequest = connected && typeof get(connected.id).getWorkspaceMemory === "function"
-        ? Promise.resolve().then(() => get(connected.id).getWorkspaceMemory({ recordIds, upkeep })).catch(() => null)
+        ? Promise.resolve().then(() => get(connected.id).getWorkspaceMemory({ recordIds, upkeep, ...(topic ? { query: topic } : {}) })).catch(() => null)
         : Promise.resolve(null);
       if (connected && typeof get(connected.id).mcpDefinition === "function") {
         try {

@@ -21,6 +21,7 @@ import {
 import {
   activityForCodexItem,
   codexDynamicTools,
+  codexMessage,
   codexFileChangeCall,
   codexToolName,
   codexToolNameMap,
@@ -31,6 +32,7 @@ import {
   outpostToolResultToCodex,
   runCodexAgent,
 } from "../electron/ai/codex-session.mjs";
+import { applyGoalUpdate, currentGoal, goalCommandError, goalSuggestions, parseGoalCommand } from "../src/goalStatus.js";
 import { USAGE_LIMIT_CODE } from "../electron/ai/model-fallback.mjs";
 
 const CODEX_MODELS = [
@@ -208,7 +210,7 @@ test("Codex items become the activity rows Pi and Claude Code runs produce", () 
  * notifications and requests Codex would send for that turn; requests wait for
  * the run's answer before the script goes on.
  */
-function fakeClient({ scripts = [], resumeFails = false } = {}) {
+function fakeClient({ scripts = [], resumeFails = false, goalRequest } = {}) {
   const listeners = new Set();
   const exits = new Set();
   const handlers = new Map();
@@ -237,6 +239,7 @@ function fakeClient({ scripts = [], resumeFails = false } = {}) {
     handleThread: (threadId, handler) => { handlers.set(threadId, handler); return () => handlers.delete(threadId); },
     async request(method, params) {
       calls.push({ method, params });
+      if (method.startsWith("thread/goal/")) return goalRequest(method, params, emit);
       if (method === "thread/start") return { thread: { id: "thread-new" } };
       if (method === "thread/resume") {
         if (resumeFails) throw new Error("no rollout");
@@ -606,7 +609,7 @@ test("main runs Codex and Antigravity beside Pi", async () => {
   assert.match(main, /if \(isCodexProvider\(request\?\.providerId\)\) return configureCodexProvider/);
   assert.match(main, /if \(isCodexProvider\(request\.providerId\)\) return signOutCodexProvider\(\);/);
   assert.match(main, /withCodexStatus\(pi, \{ \.\.\.codexStatus\.current\(\), update: codexUpdater\.state\(\) \}, selection\)/);
-  assert.match(piHost, /const NOT_ON_PI = new Set\(\["openai-codex", "google-antigravity"\]\);/);
+  assert.match(piHost, /const NOT_ON_PI = new Set\(\["openai-codex", "google-antigravity", "grok-build"\]\);/);
 });
 
 test("Codex native webSearch items extract citations when results are present", async () => {
@@ -623,4 +626,111 @@ test("Codex native webSearch items extract citations when results are present", 
   });
   const cited = events.find((event) => event.type === "citations");
   assert.deepEqual(cited?.citations?.map((item) => item.url), ["https://example.com/pricing"]);
+});
+
+test("goal commands appear only at the start and only for supported providers and efforts", () => {
+  const token = { trigger: "/", start: 0, query: "" };
+  const model = { efforts: ["high", "persistent"] };
+  const names = (provider, option = model, changes) => goalSuggestions({ ...token, ...changes }, provider, option).map((item) => item.name);
+  assert.deepEqual(names("openai-codex"), ["/goal", "/persistent"]);
+  assert.deepEqual(names("openai-codex", model, { query: "persistant" }), ["/persistent"]);
+  assert.deepEqual(names("openai-codex", {}), ["/goal"]);
+  assert.deepEqual(names("claude-code"), ["/goal"]);
+  assert.deepEqual(names("openrouter"), []);
+  assert.deepEqual(names("openai-codex", model, { start: 6 }), []);
+  assert.match(goalCommandError(parseGoalCommand("/persistant run"), "claude-code", model), /Try \/goal/);
+  assert.throws(() => codexMessage({ prompt: "/persistent run" }, {}), /Try \/goal/);
+  assert.throws(() => codexMessage({ prompt: "/persistent" }, model), /Add a task/);
+  for (const prompt of ["Explain /goal", "/goalkeeper", "/persistence", "/persistent-job"]) assert.equal(parseGoalCommand(prompt), null);
+});
+
+test("Codex Persistent mode uses the advertised effort for one turn, with history, attachments and normal follow-ups", async () => {
+  const dir = await runDir();
+  const modelOption = { efforts: ["high", "persistent"] };
+  for (const command of ["/persistant", "/persistent", "/goal"]) {
+    const client = fakeClient();
+    const request = { prompt: command + " Fix tests\n\nInclude docs", messages: [{ author: "user", text: "Earlier" }], images: [{ dataUrl: "data:image/png;base64,YQ==" }], reasoningEffort: "high" };
+    const modes = [];
+    await runCodexAgent({ client, request, modelOption, workingDirectory: dir, userDataPath: dir, onSession: (session) => session.followUp("Next"),
+      onEvent: (event) => { if (event.type === "run.persistent") modes.push(Boolean(event.since)); },
+    });
+    assert.deepEqual(modes, [true, false]);
+    const turns = client.calls.filter(({ method }) => method === "turn/start").map(({ params }) => params);
+    assert.deepEqual(turns.map((turn) => turn.effort), ["persistent", "high"]);
+    assert.match(turns[0].input[0].text, /Earlier[\s\S]*Current request:\nFix tests\n\nInclude docs$/);
+    assert.equal(turns[0].input[1].type, "image");
+    assert.equal(turns[1].input[0].text, "Next");
+  }
+});
+
+test("Codex owns goal turns until completion, without duplicate starts or cross-thread events", { timeout: 3000 }, async () => {
+  const dir = await runDir();
+  const condition = "Pass tests\n\nCheck docs";
+  const client = fakeClient({ goalRequest(method, { threadId, objective, origin }) {
+    assert.equal(method, "thread/goal/set");
+    assert.equal(objective, condition);
+    assert.equal(origin, "user");
+    const goal = { threadId, objective, status: "active", createdAt: 123 };
+    setImmediate(() => {
+      client.emit("thread/goal/updated", { threadId, goal });
+      client.emit("thread/goal/cleared", { threadId: "another" });
+      client.emit("turn/completed", { threadId, turn: { status: "completed" } });
+      setImmediate(() => {
+        client.emit("thread/goal/updated", { threadId, goal: { ...goal, status: "complete", updatedAt: 130 } });
+        client.emit("item/completed", { threadId, ...reply("final", "Verified").params });
+        client.emit("turn/completed", { threadId, turn: { status: "completed" } });
+      });
+    });
+    return { goal };
+  } });
+  let messages = [{ id: "stream", author: "bot" }];
+  const request = { commandText: "/goal " + condition, prompt: "/goal " + condition + "\n\nUse browser", messages: [{ author: "user", text: "Earlier" }] };
+  const result = await runCodexAgent({ client, request, workingDirectory: dir, userDataPath: dir, onEvent(event) {
+    if (event.type === "goal") messages = applyGoalUpdate(messages, event.value, { replyId: "stream" });
+  } });
+  assert.equal(result.finalResponse, "Verified");
+  assert.equal(client.calls.some(({ method }) => method === "turn/start"), false);
+  assert.match(client.calls.find(({ method }) => method === "thread/inject_items").params.items[0].content[0].text, /Earlier[\s\S]*Use browser/);
+  assert.equal(currentGoal(messages).status, "met");
+  assert.equal(messages[0].goal.endedAt - messages[0].goal.setAt, 7000);
+  const resumed = [...messages, { id: "later", author: "bot" }];
+  assert.equal(applyGoalUpdate(resumed, { status: "met", condition, set_at: 123000 }, { replyId: "later" }), resumed);
+  assert.equal(messages.filter((m) => m.text === "Goal set").length, 1);
+});
+
+test("Codex goal controls use native RPC even on a persistent-capable model", async () => {
+  const dir = await runDir();
+  const goal = { objective: "Finish", createdAt: 123, updatedAt: 124, status: "paused" };
+  let messages = [];
+  for (const arg of ["", " pause", " clear"]) {
+    const client = fakeClient({ goalRequest: () => arg === " clear" ? { cleared: true } : { goal } });
+    const result = await runCodexAgent({ client, request: { prompt: "/goal" + arg }, modelOption: { efforts: ["persistent"] }, workingDirectory: dir, userDataPath: dir, onEvent(event) {
+      if (event.type === "goal") messages = applyGoalUpdate(messages, event.value);
+    } });
+    const rpc = client.calls.find(({ method }) => method.startsWith("thread/goal/"));
+    assert.equal(rpc.method, "thread/goal/" + (arg === "" ? "get" : arg === " pause" ? "set" : "clear"));
+    if (arg === "") assert.match(result.finalResponse, /Goal paused: Finish/);
+    if (arg === " pause") assert.equal(rpc.params.status, "paused");
+    assert.equal(client.calls.some(({ method }) => method === "turn/start"), false);
+  }
+  assert.equal(currentGoal(messages).status, "cleared");
+  assert.equal(codexMessage({ prompt: "/goal resume" }).goal.kind, "resume");
+});
+
+test("Stop pauses the stored goal and interrupts its running turn", { timeout: 3000 }, async () => {
+  const dir = await runDir();
+  const controller = new AbortController();
+  const client = fakeClient({ goalRequest(method, { threadId, status }) {
+    assert.equal(method, "thread/goal/set");
+    if (status === "active") setImmediate(() => {
+      client.emit("turn/started", { threadId, turn: { id: "goal-turn" } });
+      controller.abort();
+    });
+    return { goal: { status, objective: "Finish", createdAt: 123 } };
+  } });
+  await assert.rejects(runCodexAgent({
+    client, request: { prompt: "/goal Finish" }, workingDirectory: dir, userDataPath: dir, signal: controller.signal,
+  }), /Run stopped/);
+  assert.deepEqual(client.calls.filter(({ method }) => method === "thread/goal/set").map(({ params }) => params.status), ["active", "paused"]);
+  assert.equal(client.calls.find(({ method }) => method === "turn/interrupt").params.turnId, "goal-turn");
 });

@@ -100,12 +100,26 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (method === "account/login/start") { globalThis.token = params.accessToken; reply({ type: params.type }); }
   if (method === "thread/resume") say({ id, error: { message: "no such thread" } });
   if (method === "thread/start") reply({ thread: { id: "t" } });
+  if (method === "thread/inject_items") reply({});
+  if (method === "thread/goal/set") {
+    const goal = { objective: params.objective, status: params.status, createdAt: 123 };
+    reply({ goal });
+    say({ method: "thread/goal/updated", params: { threadId: "t", goal } });
+    active = "turn" + ++turn;
+    done("step");
+    setTimeout(() => {
+      active = "turn" + ++turn;
+      say({ method: "thread/goal/updated", params: { threadId: "t", goal: { ...goal, status: "complete", updatedAt: 127 } } });
+      done("met");
+    }, 20);
+  }
   if (method === "turn/start") {
     active = "turn" + ++turn;
     reply({ turn: { id: active } });
     say({ method: "item/completed", params: { threadId: "subagent", item: { type: "agentMessage", id: "x", text: "hidden" } } });
     const text = params.input[0].text;
-    if (text === "tool") ask("item/tool/call", { threadId: "t", callId: "c1", tool: "todo", arguments: { a: 1 } }).then((answer) => done(answer.success + " " + answer.contentItems[0].text));
+    if (params.effort === "persistent") done("persistent " + text);
+    else if (text === "tool") ask("item/tool/call", { threadId: "t", callId: "c1", tool: "todo", arguments: { a: 1 } }).then((answer) => done(answer.success + " " + answer.contentItems[0].text));
     else if (text === "expire") ask("account/chatgptAuthTokens/refresh", { reason: "unauthorized" }).then((answer) => done(token + " then " + answer.accessToken));
     else if (text === "wait") say({ method: "item/started", params: { threadId: "t", item: { type: "commandExecution", id: "w" } } });
     else done("said " + text);
@@ -114,14 +128,14 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (method === "turn/interrupt") { reply({}); done("", "interrupted"); }
 }`;
 
-function codexTurn(t, text, options = {}) {
+function codexTurn(t, text, { payload = {}, ...options } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "outpost-cloud-codex-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "codex.mjs"), FAKE_CODEX);
   mkdirSync(join(dir, "inbox"));
   writeFileSync(join(dir, "heartbeat"), "");
   const input = (value) => [{ type: "text", text: value }];
-  writeFileSync(join(dir, "start.json"), JSON.stringify({ engine: "codex", signIn: { accessToken: "first-token", chatgptAccountId: "a" }, command: process.execPath, args: [join(dir, "codex.mjs")], cwd: dir, env: { CODEX_HOME: join(dir, "home") }, tools: [], thread: {}, turn: {}, resume: "gone", message: { uuid: "u1", input: input("not the whole chat"), freshInput: input(text) } }));
+  writeFileSync(join(dir, "start.json"), JSON.stringify({ engine: "codex", signIn: { accessToken: "first-token", chatgptAccountId: "a" }, command: process.execPath, args: [join(dir, "codex.mjs")], cwd: dir, env: { CODEX_HOME: join(dir, "home") }, tools: [], thread: {}, turn: {}, resume: "gone", message: { uuid: "u1", input: input("not the whole chat"), freshInput: input(text), ...payload } }));
   const done = startTurn(dir, { tickMs: 10, offlineAfterMs: 60_000, ...options });
   const events = () => existsSync(join(dir, "events.ndjson")) ? readFileSync(join(dir, "events.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
   const until = async (check) => { for (;;) { const found = events().find(check); if (found) return found; await new Promise((resolve) => setTimeout(resolve, 10)); } };
@@ -130,6 +144,19 @@ function codexTurn(t, text, options = {}) {
   const message = (uuid, value, priority) => ({ type: "message", message: { uuid, priority, input: input(value) } });
   return { dir, done, events, until, send, replies, message };
 }
+
+test("Codex: the machine waits for automatic goal turns and records the result", { timeout: 15_000 }, async (t) => {
+  const { done, events, replies } = codexTurn(t, "context", { payload: { goal: { kind: "set", condition: "Pass tests" } } });
+  await done;
+  assert.deepEqual(replies(), ["step", "met"]);
+  assert.deepEqual(events().filter((event) => event.method === "thread/goal/updated").map((event) => event.params.goal.status), ["active", "complete"]);
+});
+
+test("Codex: the machine applies Persistent mode to the fresh turn", { timeout: 15_000 }, async (t) => {
+  const { done, replies } = codexTurn(t, "task", { payload: { effort: "persistent" } });
+  await done;
+  assert.deepEqual(replies(), ["persistent task"]);
+});
 
 test("Codex: a lost session starts over with the chat, and a tool call reaches the Mac", { timeout: 15_000 }, async (t) => {
   const { dir, done, events, until, send, replies } = codexTurn(t, "tool");

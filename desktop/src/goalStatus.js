@@ -1,5 +1,5 @@
 /**
- * Claude Code's `/goal <condition>` adds a Stop hook that keeps the run going
+ * Codex sends explicit goal states. Claude Code's `/goal <condition>` adds a Stop hook that keeps the run going
  * until the condition holds. The SDK reports it with `active_goal` messages:
  * `value` carries the condition and check count while the goal is open, and
  * turns null once it is met or cleared. These helpers turn that stream into
@@ -11,14 +11,46 @@ export const GOAL_CLEAR_WORDS = ["clear", "stop", "off", "reset", "none", "cance
 
 export const EMPTY_GOAL = Object.freeze({ status: "none", condition: "", iterations: 0, setAt: 0, lastReason: "", endedAt: 0 });
 
-/** @returns {{kind: "set", condition: string} | {kind: "clear"} | {kind: "show"} | null} */
-export function parseGoalCommand(text) {
+export function supportsPersistent(model) {
+  return Boolean(model?.efforts?.includes("persistent"));
+}
+
+export function goalSuggestions(token, providerId, model) {
+  if (token?.trigger !== "/" || token.start !== 0 || !["openai-codex", "claude-code"].includes(providerId)) return [];
+  const persistent = providerId === "openai-codex" && supportsPersistent(model);
+  const commands = [{ name: "/goal", description: persistent ? "Run a task in Persistent mode" : "Keep working until a condition is met" }];
+  if (persistent) commands.push({ name: "/persistent", description: "Keep working on this request across steps" });
+  const prefix = "/" + token.query.toLowerCase().replace(/^persista/, "persiste");
+  return commands.filter(({ name }) => name.startsWith(prefix)).map((item) => ({ ...item, id: item.name, kind: "command" }));
+}
+
+/** Older callers append context after a blank line. New ones keep the original draft. */
+export function goalCommandText(text, draft) {
+  const prompt = String(text || "").trim();
+  return draft && prompt.startsWith(draft) ? draft : prompt.split(/\n\s*\n/, 1)[0].trim();
+}
+
+export function parseGoalCommand(text, codex = false) {
+  const persistent = String(text || "").trim().match(/^\/persist[ae]nt(?:\s+([\s\S]*))?$/i);
+  if (persistent) return { kind: "persistent", condition: persistent[1] || "" };
   const match = String(text || "").trim().match(/^\/goal(?:\s+([\s\S]*))?$/i);
   if (!match) return null;
   const argument = (match[1] || "").trim();
   if (!argument) return { kind: "show" };
   if (GOAL_CLEAR_WORDS.includes(argument.toLowerCase())) return { kind: "clear" };
+  if (codex && /^(pause|resume|edit)$/i.test(argument)) return { kind: argument.toLowerCase() };
   return { kind: "set", condition: argument };
+}
+
+export function goalCommandError(command, providerId, model) {
+  if (!command) return "";
+  if (!["openai-codex", "claude-code"].includes(providerId)) return "Choose Codex or Claude Code to use a goal.";
+  if (command.kind === "persistent") {
+    if (providerId !== "openai-codex" || !supportsPersistent(model)) return "This model doesn't support Persistent mode. Try /goal with your task.";
+    if (!command.condition) return "Add a task after /persistent.";
+  }
+  if (command.kind === "edit") return "Type /goal followed by the new objective.";
+  return "";
 }
 
 /**
@@ -27,14 +59,18 @@ export function parseGoalCommand(text) {
  * goal from a met one. The met check is counted in `iterations`.
  */
 export function nextGoalState(state = EMPTY_GOAL, value, { clearRequested = false, now = Date.now() } = {}) {
+  if (value?.status === "cleared") {
+    if (state.status === "none" || state.status === "cleared") return state;
+    return { ...state, status: "cleared", endedAt: now };
+  }
   if (value) {
     return {
-      status: "active",
+      status: value.status || "active",
       condition: String(value.condition || ""),
       iterations: Number(value.iterations) || 0,
       setAt: Number(value.set_at) || now,
       lastReason: String(value.last_reason || ""),
-      endedAt: 0,
+      endedAt: value.ended_at || 0,
     };
   }
   if (state.status !== "active") return state;
@@ -61,16 +97,20 @@ export function formatGoalDuration(ms) {
 }
 
 export function goalHeadline(state) {
+  if (state.status === "paused") return "Goal paused";
+  if (state.status === "blocked") return "Goal blocked";
+  if (state.status === "usageLimited") return "Usage limit reached";
+  if (state.status === "budgetLimited") return "Goal budget reached";
   if (state.status === "met") return "Goal met";
   if (state.status === "cleared") return "Goal cleared";
   return "Goal";
 }
 
 /** The muted right-hand detail: progress while open, totals once it ended. */
-export function goalDetail(state, now = Date.now()) {
+export function goalDetail(state, now = Date.now(), working = true) {
   if (state.status === "none") return "";
   const elapsed = formatGoalDuration((state.endedAt || now) - state.setAt);
-  if (state.status === "active") return state.iterations ? `${goalChecksLabel(state.iterations)} · ${elapsed}` : `Working · ${elapsed}`;
+  if (state.status === "active" && working && !state.iterations) return `Working · ${elapsed}`;
   return state.iterations ? `${goalChecksLabel(state.iterations)} · ${elapsed}` : elapsed;
 }
 
@@ -80,8 +120,10 @@ export function goalDetail(state, now = Date.now()) {
  * footer (goalFooterText) instead of as a notice.
  */
 export function goalEventText(previous, next) {
+  if (next.status !== previous.status && ["paused", "blocked", "usageLimited", "budgetLimited"].includes(next.status)) return goalHeadline(next);
+  if (next.status === "active" && previous.status === "paused" && previous.condition === next.condition) return "Goal resumed";
   if (next.status === "active" && (previous.status !== "active" || previous.condition !== next.condition)) return "Goal set";
-  if (next.status === "cleared" && previous.status === "active") return "Goal cleared";
+  if (next.status === "cleared" && previous.status !== "cleared") return "Goal cleared";
   return "";
 }
 
@@ -104,7 +146,7 @@ function lastGoalIndex(messages = []) {
   return -1;
 }
 
-/** The goal the composer tab shows, or null when the thread has none or the user dismissed it. */
+/** The goal the activity line shows, or null when the thread has none or the user dismissed it. */
 export function currentGoal(messages = []) {
   const index = lastGoalIndex(messages);
   if (index < 0) return null;
@@ -113,7 +155,7 @@ export function currentGoal(messages = []) {
   return message.goal;
 }
 
-/** Hides an ended goal's tab. The thread's notices and footer stay. */
+/** Hides an ended goal's activity line. The thread's notices and footer stay. */
 export function dismissGoal(messages = []) {
   const index = lastGoalIndex(messages);
   if (index < 0) return messages;
@@ -126,7 +168,7 @@ function sentGoalClear(messages = []) {
 }
 
 /**
- * Folds one Claude Code `active_goal` value into a thread's messages. A new goal
+ * Folds one goal update into a thread's messages. A new goal
  * adds a "Goal set" notice; a failed check updates that notice's goal in place;
  * a cleared goal adds "Goal cleared"; a met goal goes on the run's reply
  * (`replyId`) for its footer, or on the notice when the reply is missing.
@@ -143,8 +185,11 @@ export function applyGoalUpdate(messages = [], value, { replyId = "", now = Date
   const notice = goalEventText(previous, next);
   if (notice) return [...messages, { id: makeId(), author: "goal", text: notice, time: "Now", goal: next }];
   if (next.status === "met") {
+    // Codex replays the last goal on resume. Don't attach it to another reply.
+    if (previous.status === "met" && previous.setAt === next.setAt && previous.condition === next.condition) return messages;
     const replyIndex = replyId ? messages.findIndex((message) => message?.id === replyId) : -1;
     const target = replyIndex >= 0 ? replyIndex : index;
+    if (target < 0) return [...messages, { id: makeId(), author: "goal", text: "Goal met", time: "Now", goal: next }];
     return messages.map((message, at) => {
       if (at === target) return { ...message, goal: next };
       // The notice keeps the goal as it was set, so it no longer counts as current.

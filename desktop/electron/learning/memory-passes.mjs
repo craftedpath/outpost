@@ -3,10 +3,11 @@ import { migrateProviderId } from "../ai/pi-providers.mjs";
 import { describeRoutineTiming, normalizeRoutine } from "../../src/routineSchedule.js";
 
 /**
- * Outpost's automatic memory passes: extraction saves what a thread taught, and consolidation keeps a
- * scope accurate. They are bare model calls with no tools, so each costs thousands of tokens rather
- * than the 150,000 a normal run starts at. The server decides what is due and enforces what a pass
- * may change, so nothing here can touch a pinned entry however the model replies.
+ * Outpost's automatic memory passes: extraction saves what a thread taught once it goes quiet, and
+ * consolidation merges entries that overlap. They are bare model calls with no tools that see only the
+ * related entries, so each costs thousands of tokens rather than the 150,000 a normal run starts at.
+ * `memory-store.mjs` decides what is due, enforces what a pass may change and keeps every version it
+ * replaced, so nothing here can touch a pinned entry however the model replies.
  *
  * Passes run only on the ChatGPT subscription. That keeps them off the Claude plan and away from any
  * API key that would bill per token. Without that connection they do not run, and threads are not
@@ -33,28 +34,28 @@ const SHARED_RULES = [
 export const EXTRACTION_INSTRUCTIONS = [
   SHARED_RULES,
   "Read the conversation and add entries for durable facts the user stated or confirmed. Do not save what the assistant merely found or suggested.",
-  "Each entry is one topic with a one-line description that lets a future thread judge whether to open it. Do not repeat what an existing entry already says.",
-  "You can only add entries. If the conversation contradicts a pinned entry, or the user stated a new always or never rule, add a flag naming the entry and what changed.",
-  'Return {"operations":[{"op":"create","name":"lowercase-hyphenated","description":"...","type":"user|feedback|project|reference","content":"...","expires_on":"YYYY-MM-DD or null","reason":"..."}],"flags":[{"entry":"name or null","note":"..."}]}.',
+  "existing_entries are the closest ones memory already holds, nearest first. When one covers the topic, append the new facts to it, saying what they replace, and pass a new description if the old one no longer fits. Create an entry only for a topic none of them covers. Do not repeat what an entry already says.",
+  "Ongoing work on one thing is one topic: a later round, version or decision belongs on its existing entry. Each entry has a one-line description that lets a future thread judge whether to open it.",
+  "You cannot change entries with pinned true. If the conversation contradicts one, or the user stated a new always or never rule, add a flag naming the entry and what changed.",
+  'Return {"operations":[{"op":"append","name":"existing entry name","description":"... or null","content":"only the new facts"},{"op":"create","name":"lowercase-hyphenated","description":"...","type":"user|feedback|project|reference","content":"...","expires_on":"YYYY-MM-DD or null","reason":"..."}],"flags":[{"entry":"name or null","note":"..."}]}.',
   OUTPUT_RULES,
 ].join(" ");
 
 export const CONSOLIDATION_INSTRUCTIONS = [
   SHARED_RULES,
-  "Compare the entries with each other, with the recent threads, and with the current routines. Fix duplicates, contradictions, facts that have gone stale, and descriptions too vague to judge from.",
-  "Change only what the evidence supports, and never drop a fact that is still true. To merge, edit the entry you keep so it holds both sets of facts, then archive the other. Quote text exactly in old_text.",
-  "Archive entries past expires_on unless the threads show they are still live, in which case update expires_on. When two facts disagree, the newer evidence wins.",
-  "Entries with pinned true are rules you must not change. If one looks wrong or out of date, add a flag naming it and say why.",
-  'Return {"operations":[{"op":"edit","name":"...","edits":[{"old_text":"...","new_text":"..."}],"reason":"..."},{"op":"update","name":"...","description":"...","type":"...","expires_on":"...","reason":"..."},{"op":"archive","name":"...","reason":"..."},{"op":"create","description":"...","type":"...","content":"...","reason":"..."}],"flags":[{"entry":"name","note":"..."}]}.',
-  OUTPUT_RULES,
+  "These entries share many words, so some may be about the same topic. Merge the ones that are, and fix contradictions, stale facts, and descriptions too vague to judge from. Entries that only share a subject stay separate.",
+  "A merge keeps one entry and archives the others, so its content must hold every fact from all of them that is still true, with exact links, paths, names and dates. When facts disagree, the newer one wins: state it, and keep the older one only if the reason for the change matters. Do not retell the history of every round.",
+  "Change only what the entries support. Archive an entry only when another entry shows it is no longer true. Quote text exactly in old_text.",
+  'Return {"operations":[{"op":"merge","keep":"name","from":["name"],"description":"...","content":"..."},{"op":"edit","name":"...","edits":[{"old_text":"...","new_text":"..."}],"reason":"..."},{"op":"update","name":"...","description":"...","expires_on":"YYYY-MM-DD or null","reason":"..."},{"op":"archive","name":"...","reason":"..."}]}.',
+  "Reply with JSON only, no prose. If every entry is its own topic and still accurate, return an empty list.",
 ].join(" ");
 
 export function extractionPrompt(item) {
-  return JSON.stringify({ memory: item.title, existing_entries: item.entries, conversation: item.excerpt }, null, 1);
+  return JSON.stringify({ memory: item.title, today: item.today, existing_entries: item.entries, conversation: item.excerpt }, null, 1);
 }
 
 export function consolidationPrompt(item, routines = []) {
-  return JSON.stringify({ memory: item.title, today: item.today, entries: item.entries, recent_threads: item.threads, current_routines: routines }, null, 1);
+  return JSON.stringify({ memory: item.title, today: item.today, entries: item.entries, current_routines: routines }, null, 1);
 }
 
 /** Only threads where the user worked with the agent teach anything worth keeping. */
@@ -74,6 +75,15 @@ export function threadExcerpt(request = {}, finalResponse = "") {
   if (prompt && !last.includes(prompt.slice(0, 200))) lines.push(`User: ${prompt.slice(0, MESSAGE_LENGTH)}`);
   if (String(finalResponse || "").trim()) lines.push(`Assistant: ${String(finalResponse).slice(0, MESSAGE_LENGTH)}`);
   return lines.join("\n\n").slice(-EXCERPT_LENGTH);
+}
+
+/**
+ * What a thread is about, for choosing which memory entries its runs list. Taken from how the thread
+ * began, so the list stays the same from turn to turn and the model's prompt cache keeps working.
+ */
+export function threadTopic(request = {}) {
+  const first = (request.messages || []).find((message) => message?.author === "user" && String(message.text || "").trim());
+  return String(first?.text || request.prompt || "").slice(0, MESSAGE_LENGTH);
 }
 
 export function bindingRecordIdsFor(request = {}) {
@@ -173,12 +183,12 @@ export function createMemoryPasses({ getRegistry, complete, getProviderId, listM
     try {
       for (const item of extract) {
         const result = await run("extraction", extractionPrompt(item), EXTRACTION_INSTRUCTIONS);
-        await registry.applyMemoryPass({ kind: "extraction", recordId: item.record_id, threadIds: [item.pass_thread_id], ...result });
+        await registry.applyMemoryPass({ kind: "extraction", recordId: item.record_id, threadIds: [item.pass_thread_id], excerpt: item.excerpt, ...result });
       }
       for (const item of consolidate) {
         const routines = await routinesFor({ recordId: item.record_id || "", title: item.record_id ? item.title : "" }).catch(() => []);
         const result = await run("consolidation", consolidationPrompt(item, routines), CONSOLIDATION_INSTRUCTIONS);
-        await registry.applyMemoryPass({ kind: "consolidation", recordId: item.record_id, ...result });
+        await registry.applyMemoryPass({ kind: "consolidation", recordId: item.record_id, revisions: item.revisions, ...result });
       }
     } finally {
       running = false;

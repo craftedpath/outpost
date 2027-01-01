@@ -83,6 +83,7 @@ import { SectionHeading } from "./SectionHeading";
 import { DecisionWindow } from "./DecisionWindow";
 import { ComposerRunOnPicker } from "./ComposerRunOnPicker";
 import { CloudMergeWarning } from "./CloudMergeWarning";
+import { TermsNotice } from "./TermsNotice";
 import { cloudIgnoredFiles, cloudReady, cloudStatus, deleteCloudMachine, onCloudChanged } from "./cloudClient.js";
 import { ComposerToolbarButton } from "./ComposerToolbarButton";
 import { ComposerQueue } from "./ComposerQueue";
@@ -103,8 +104,8 @@ import { editableUserMessageId, lastEditableUserMessageId, messageVersions, repl
 import { MessageVersionNav } from "./MessageVersionNav";
 import { ConversationBranchNotice } from "./ConversationBranchNotice.jsx";
 import { BotMessageFooter } from "./BotMessageFooter";
-import { ComposerGoal, GoalEventMessage, GoalFooterNote } from "./ComposerGoal";
-import { applyGoalUpdate, currentGoal, dismissGoal } from "./goalStatus.js";
+import { ComposerRunMarker, GoalEventMessage, GoalFooterNote } from "./ComposerGoal";
+import { applyGoalUpdate, currentGoal, dismissGoal, goalSuggestions, goalCommandError, parseGoalCommand } from "./goalStatus.js";
 import { UserMessageEditor } from "./UserMessageEditor";
 import { useConversationViewport } from "./useConversationViewport.js";
 import { showsBotReplyFooter } from "./botReplyCopy";
@@ -151,6 +152,9 @@ import { normalizeImageProvider, normalizeOpenRouterImageModel } from "./imagePr
 import { chatTitleRequestCount, conversationNeedsModelTitle, conversationNeedsRetitle, namedChatFields, withFallbackChatTitle } from "./chatTitle";
 import { composerDraftKey, moveComposerDraft, parkComposerDraft, readComposerDraft, swapInComposerDraft, writeComposerDraft } from "./composerDrafts";
 import { createDraftStore } from "./composerDraftStore";
+import { ComposerDictation, DictationButton } from "./ComposerDictation";
+import { dictation } from "./dictation";
+import { insertDictation } from "./dictationText";
 import { composerEntityIds, composerSegments, insertComposerEntity, serializeComposerEntities, shiftComposerEntities, spokenComposerMessage } from "./composerEntities";
 import { activityStackAttachesToFooter, activityStackInsertIndex, hasVisibleRunStreamStarted, isRunReply, mergeRunActivity, settleActivities, visibleConversationMessages, workingActivityHeading } from "./activityStack";
 import { appendThought, buildProgressJournal } from "./progressJournal";
@@ -248,7 +252,7 @@ import { catalogSkillEntries, conversationSkillAccess, filterCapabilitiesForSkil
 import { holdSavedQueues, isDevelopmentBuild } from "./developmentBuild";
 import { applyRoutineUpdate, collectDueRoutines, collectTriggeredRoutines, collectWorkspaceRoutines, createRoutineRecord, markRoutineDispatched, moveRoutineBetweenOwners, normalizeProjectLink, normalizeRoutine, projectLinkRecord, resolveRoutineOwner, routineOwnerKind, routineProject, sameProject, scheduledThreadRun, updateRoutine } from "./routineSchedule";
 import { emptyNavigationHistory, navigationKey, navigationLocation, recordNavigation, stepNavigation } from "./navigationHistory";
-import { completeSetup, hasCompletedSetup } from "./onboarding";
+import { agreeToTerms, completeSetup, hasCompletedSetup, needsTermsAgreement } from "./onboarding";
 import { createDatabaseRecord, deleteDatabaseRecord, getDatabaseRecord, getWorkspaceProject, getWorkspaceProviderCatalog, getWorkspaceProviderStatus, listLearningProposals, listWorkspaceProjects, listWorkspaceToday, placeCanvasInProject, reviewLearningProposal, reviewLocalSkillProposal, routineTriggers, updateDatabaseRecord } from "./workspaceProviderClient";
 import { TRIGGER_POLL_MS, triggerRoutineIndex, triggerRunResult } from "./routineTriggers";
 import { createWorkspacePersister, flushWorkspaceState, seedWorkspaceState, writeWorkspaceState } from "./workspacePersistence";
@@ -1266,6 +1270,7 @@ function ComposerSendControls({
   return (
     <div className="composer__controls">
       {composerModelError && <span className="composer__model-error" role="alert">{composerModelError}{speedPreview && <Button size="sm" variant="text" onClick={() => onSubmitSpeedPreview(draft.trim(), "standard")}>Retry with Standard</Button>}</span>}
+      <DictationButton disabled={Boolean(pendingDecision)} />
       {sendAction === "stop" ? (
         <ComposerToolbarButton type="button" variant="accent" className="composer__send" onClick={onStopRun} aria-label="Stop run"><Stop size={16} weight="fill" /></ComposerToolbarButton>
       ) : (
@@ -1792,6 +1797,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     ? `${workingAnimationBot?.name || selected?.name} is working in another thread.`
     : `${workingAnimationBot?.name || selected?.name} is working.`;
   const needsSetup = hydrated && !isQaFixtureRoute() && !hasCompletedSetup(preferences.setup, null);
+  const needsTerms = hydrated && !isQaFixtureRoute() && needsTermsAgreement(preferences.setup);
   notificationContextRef.current = {
     selectedId: selected?.id || null,
     viewingChat: Boolean(viewingAgentWorkspace && !appSettingsOpen && !pluginsOpen && !needsSetup),
@@ -2174,13 +2180,6 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
         pluginName: plugin.displayName || plugin.name,
       }));
   }, [agentPluginCatalog, composerEntities, mentionToken, selectedSkillAccess]);
-  const composerSuggestionSections = useMemo(() => mentionToken?.trigger === "/"
-    ? [{ id: "skills", label: "Skills", items: skillSuggestions }]
-    : [
-        { id: "plugins", label: "Plugins", items: mentionPlugins },
-        { id: "mcps", label: "MCPs", items: mentionMcps },
-      ], [mentionMcps, mentionPlugins, mentionToken, skillSuggestions]);
-  const composerSuggestions = useMemo(() => composerSuggestionSections.flatMap((section) => section.items), [composerSuggestionSections]);
   const composerHasEntities = composerEntities.length > 0;
   const composerModelGroups = useMemo(() => {
     if (Array.isArray(aiConnection.providerGroups)) {
@@ -2235,6 +2234,16 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
       .find((model) => model.providerId === selectedRunModel.providerId && model.value === selectedRunModel.model)
     || null
   ), [composerModelGroups, selectedRunModel.model, selectedRunModel.providerId]);
+  const composerSuggestionSections = useMemo(() => mentionToken?.trigger === "/"
+    ? [
+        { id: "commands", label: "Commands", items: goalSuggestions(mentionToken, selectedRunModel.providerId, selectedCatalogModel) },
+        { id: "skills", label: "Skills", items: skillSuggestions },
+      ]
+    : [
+        { id: "plugins", label: "Plugins", items: mentionPlugins },
+        { id: "mcps", label: "MCPs", items: mentionMcps },
+      ], [mentionMcps, mentionPlugins, mentionToken, skillSuggestions, selectedRunModel.providerId, selectedCatalogModel]);
+  const composerSuggestions = useMemo(() => composerSuggestionSections.flatMap((section) => section.items), [composerSuggestionSections]);
   const selectedSupportsFast = Boolean(selectedCatalogModel?.supportsFast);
   const selectedEffort = selected && !isGroupConversation(selected) && selected.reasoningEffort
     ? selected.reasoningEffort
@@ -2282,12 +2291,12 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     const prev = prevComposerStatusRef.current;
     prevComposerStatusRef.current = selected ? `${selected.id}:${status}` : null;
     if (!selected || !viewingAgentWorkspace || !hydrated) return;
-    if (appSettingsOpen || commandPaletteOpen || routinesOpen || handoffPeek || pendingDecision || needsSetup) return;
+    if (appSettingsOpen || commandPaletteOpen || routinesOpen || handoffPeek || pendingDecision || needsSetup || needsTerms) return;
     const finished = prev && prev.startsWith(`${selected.id}:working`) && status !== "working";
     if (!finished) return;
     if (!composerMayTakeFocus()) return;
     focusComposer({ caretToEnd: true });
-  }, [selected?.id, selected?.status, viewingAgentWorkspace, hydrated, appSettingsOpen, commandPaletteOpen, routinesOpen, handoffPeek, pendingDecision, needsSetup]);
+  }, [selected?.id, selected?.status, viewingAgentWorkspace, hydrated, appSettingsOpen, commandPaletteOpen, routinesOpen, handoffPeek, pendingDecision, needsSetup, needsTerms]);
 
   const prevComposerThreadRef = useRef(null);
   useEffect(() => {
@@ -2296,10 +2305,10 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     prevComposerThreadRef.current = key;
     if (!selected || !viewingAgentWorkspace || !hydrated) return;
     if (prev === key) return;
-    if (appSettingsOpen || commandPaletteOpen || routinesOpen || handoffPeek || pendingDecision || needsSetup) return;
+    if (appSettingsOpen || commandPaletteOpen || routinesOpen || handoffPeek || pendingDecision || needsSetup || needsTerms) return;
     if (!composerMayTakeFocus()) return;
     focusComposer();
-  }, [selected?.id, viewingAgentWorkspace, hydrated, appSettingsOpen, commandPaletteOpen, routinesOpen, handoffPeek, pendingDecision, needsSetup]);
+  }, [selected?.id, viewingAgentWorkspace, hydrated, appSettingsOpen, commandPaletteOpen, routinesOpen, handoffPeek, pendingDecision, needsSetup, needsTerms]);
 
   useEffect(() => {
     if (ISOLATED_PREVIEW_FIXTURE) return undefined;
@@ -3568,6 +3577,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     const runConversations = () => (runId ? botsRef.current.map((bot) => conversationForRun(bot, runId)) : botsRef.current);
 
     if (event.type === "run.model_fallback") {
+      updateBot(botId, (bot) => updateWorkTranscript(bot, event));
       updateBot(runMessageMap.current.get(runId)?.groupChatId || botId, (bot) => appendModelFallbackNotice(bot, event));
       return;
     }
@@ -3576,7 +3586,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
       return;
     }
 
-    if (["run.item", "run.phase", "run.plan", "activity", "tool.permission", "prompt.choice", "prompt.secret", "run.completed", "run.failed", "run.reply.revised"].includes(event.type)) {
+    if (["run.item", "run.phase", "run.plan", "run.persistent", "activity", "tool.permission", "prompt.choice", "prompt.secret", "run.completed", "run.failed", "run.reply.revised"].includes(event.type)) {
       updateBot(botId, (bot) => updateWorkTranscript(bot, event));
     }
     if (event.type === "run.reply.revised") {
@@ -3595,7 +3605,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     }
 
     if (event.type === "goal") {
-      // Claude Code's `/goal`: notices in the thread, the met goal on this run's reply, the tab above the composer.
+      // Native `/goal`: notices in the thread, the met goal on this run's reply, the activity line above the composer.
       updateBot(botId, (bot) => {
         const messages = applyGoalUpdate(bot.messages, event.value, { replyId: `stream-${event.runId}`, makeId: () => makeId("goal") });
         return messages === bot.messages ? bot : { ...bot, messages };
@@ -7618,6 +7628,13 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     setDraft("");
   }
 
+  /** Send while dictating finishes the dictation, so a message never leaves without its last words. */
+  function submitComposer(event) {
+    if (dictation.get().phase === "idle") return submitMessage(event);
+    event.preventDefault();
+    return dictation.finish();
+  }
+
   async function submitMessage(event, { modifier = false } = {}) {
     event?.preventDefault();
     const prompt = draftStoreRef.current.get().trim();
@@ -7629,6 +7646,12 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     // Resolve the live thread fresh: `selected` may be a stale render and threads share the
     // conversation id, so status checks and the run must use the committed state.
     const liveSelected = botsRef.current.find((candidate) => candidate.id === selected.id) || selected;
+    const command = parseGoalCommand(prompt, selectedRunModel.providerId === "openai-codex");
+    const commandError = goalCommandError(command, selectedRunModel.providerId, selectedCatalogModel);
+    if (commandError) {
+      flashNotice({ tone: "error", title: commandError });
+      return;
+    }
     const message = consumeComposerMessage(prompt);
     focusComposer();
     if (isGroupConversation(liveSelected)) {
@@ -7642,7 +7665,9 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
       return;
     }
     // Settings > Models picks whether Enter queues or steers a working run; Cmd+Enter does the other.
-    if (shouldSteerWorkingRun({ mode: preferences.workingSend, modifier, conversation: liveSelected })) {
+    const goalControl = ["show", "clear", "pause", "resume"].includes(command?.kind);
+    if ((goalControl && liveSelected.status === "working" && liveSelected.runId)
+      || shouldSteerWorkingRun({ mode: preferences.workingSend, modifier, conversation: liveSelected })) {
       await steerWorkingRun(liveSelected, message);
       focusComposer();
       return;
@@ -7782,6 +7807,20 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
 
   function selectComposerSuggestion(item) {
     if (item.kind === "bot") return;
+    if (item.kind === "command") {
+      const prefix = item.name + " ";
+      const rest = draftStoreRef.current.get().slice(mentionToken.end).trimStart();
+      const delta = prefix.length + rest.length - draftStoreRef.current.get().length;
+      setComposerEntities((current) => shiftComposerEntities(current, mentionToken.end, delta));
+      setDraft(prefix + rest);
+      setMentionToken(null);
+      setMentionActiveIndex(0);
+      requestAnimationFrame(() => {
+        composerInputRef.current?.focus();
+        composerInputRef.current?.setSelectionRange(prefix.length, prefix.length);
+      });
+      return;
+    }
     const entity = { key: makeId("chip"), kind: item.kind, id: item.id, name: item.name, skillId: item.skillId, pluginName: item.pluginName, skillNames: item.skillNames };
     const next = insertComposerEntity(draftStoreRef.current.get(), composerEntities, mentionToken, entity);
     setDraft(next.draft);
@@ -7825,6 +7864,29 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     setMentionActiveIndex((current) => (current === 0 ? current : 0));
   }
 
+  /** The composer field with the cursor and where it is in the draft, or the end of the draft when none has it. */
+  function composerCaret() {
+    const active = document.activeElement;
+    const typing = Number.isInteger(active?.selectionStart) && active.closest(".composer") && active.closest(".composer") === composerInputRef.current?.closest(".composer");
+    const input = typing ? active : composerInputRef.current;
+    const base = Number(input?.dataset.segmentStart || 0);
+    const length = draftStoreRef.current.get().length;
+    return { input, base, start: typing ? base + active.selectionStart : length, end: typing ? base + active.selectionEnd : length };
+  }
+
+  function insertDictatedText(text, place) {
+    const draft = draftStoreRef.current.get();
+    const { input, base, start, end } = place?.draft === draft ? place : composerCaret();
+    const next = insertDictation(draft, start, end, text);
+    setDraft(next.value);
+    setComposerEntities((current) => shiftComposerEntities(current, end, next.value.length - draft.length, { afterEntity: Boolean(input?.previousElementSibling) }));
+    requestAnimationFrame(() => {
+      input?.focus({ preventScroll: true });
+      input?.setSelectionRange(next.caret - base, next.caret - base);
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) input?.animate([{ transform: "translateY(-24px)" }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(.22, 1, .36, 1)" });
+    });
+  }
+
   function handleComposerKeyDown(event) {
     const draft = draftStoreRef.current.get();
     const composerSuggestion = currentComposerSuggestion(draft);
@@ -7835,9 +7897,11 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
         setMentionActiveIndex((current) => (current + direction + composerSuggestions.length) % composerSuggestions.length);
         return;
       }
-      if (event.key === "Enter" || event.key === "Tab") {
+      const suggestion = composerSuggestions[mentionActiveIndex] || composerSuggestions[0];
+      const exactCommand = suggestion.kind === "command" && draft.trim().toLowerCase() === "/goal";
+      if ((event.key === "Enter" && !exactCommand) || event.key === "Tab") {
         event.preventDefault();
-        selectComposerSuggestion(composerSuggestions[mentionActiveIndex] || composerSuggestions[0]);
+        selectComposerSuggestion(suggestion);
         return;
       }
       if (event.key === "Escape") {
@@ -8095,6 +8159,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     const suggestReply = !message.handoff && !message.groupChatId && !message.mentionJobs?.length
       && !message.internalRelay && !message.scheduledRun && !message.routine;
     const workspaceFields = {
+      ...(parseGoalCommand(message.text) ? { commandText: message.text } : {}),
       botId: requestBot.id,
       botName: requestBot.name,
       botRole: requestBot.role,
@@ -8371,21 +8436,24 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     }));
   }
 
-  /** Clear on the goal tab sends `/goal clear` the way the composer would: into the working run, or as a new message. */
+  /** Clear on the activity line sends `/goal clear` the way the composer would: into the working run, or as a new message. */
   async function clearSelectedGoal() {
     if (!selected) return;
     const message = { id: makeId("queued"), text: "/goal clear", prompt: "/goal clear", time: "Now", attachments: [], images: [] };
-    if (selected.status === "working" && selected.runId) {
+    if (selected.runId && isRunningStatus(selected.status)) {
       await steerWorkingRun(selected, message);
       return;
     }
     await startMessageRun({ ...selected, status: "idle", runId: null }, message);
   }
 
-  /** The X on a met or cleared goal hides its tab; the thread keeps its notices and footer. */
-  function dismissSelectedGoal() {
+  function dismissSelectedGoal(mode) {
     if (!selected) return;
-    updateBot(selected.id, (bot) => ({ ...bot, messages: dismissGoal(bot.messages) }));
+    updateBot(selected.id, (bot) => {
+      if (mode !== "Persistent") return { ...bot, messages: dismissGoal(bot.messages) };
+      const reply = bot.messages.findLast((message) => message.work);
+      return { ...bot, messages: bot.messages.map((message) => message === reply ? { ...message, markerDismissed: true } : message) };
+    });
   }
 
   /** Resolves after React commits the next workspace change, so botsRef reads it. */
@@ -9047,7 +9115,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
   function preferredUsageSource() {
     const saved = aiConnection.savedProviderIds || [];
     if (aiConnection.providerId === "claude-code" && aiConnection.claudeCode?.signedIn) return "claude-code";
-    if (["google-antigravity", "openrouter"].includes(aiConnection.providerId) && saved.includes(aiConnection.providerId)) return aiConnection.providerId;
+    if (["google-antigravity", "grok-build", "openrouter"].includes(aiConnection.providerId) && saved.includes(aiConnection.providerId)) return aiConnection.providerId;
     return aiConnection.providerId === "fireworks" && saved.includes("fireworks") ? "fireworks" : "openai-codex";
   }
 
@@ -9743,6 +9811,8 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
   }, [selectedCodebaseWorkspace]);
   const selectedCommandScripts = isCodebase(selected) && commandScripts.workspace === selectedFolder ? commandScripts : { packageJson: "", composerJson: "" };
   const selectedGoal = selected ? currentGoal(selected.messages) : null;
+  const markerReply = selected?.messages?.findLast((message) => message.work);
+  const markerWork = markerReply && !markerReply.markerDismissed && (!selected.runId || markerReply.runId === selected.runId) ? markerReply.work : null;
   const { packageJson: runPackageJson, composerJson: runComposerJson } = selectedCommandScripts;
   const selectedCanRun = useMemo(
     () => isCodebase(selected) && codebaseCanRun({ presets: selected.commandPresets, recent: selected.recentCommands, packageJson: runPackageJson, composerJson: runComposerJson }),
@@ -10116,7 +10186,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     <div
       className={`outpost-shell${inspectorShown ? " has-inspector" : ""}${wideInspectorMode ? " has-canvas-inspector" : ""}${codeMode ? " is-code-mode" : ""}${appSettingsOpen ? " is-settings" : ""}${sidebarCollapsed || sidebarSqueezed ? " is-sidebar-hidden" : ""}${panelSqueezed ? " is-panel-squeezed" : ""}${canvasFocus ? " is-canvas-focus" : ""}${resizingColumn ? " is-resizing" : ""}${windowResizing ? " is-window-resizing" : ""}${panelSnap ? " is-panel-snap" : ""}${setupDeparting ? " is-arriving" : ""}`}
       style={shellStyle}
-      inert={!hydrated || undefined}
+      inert={!hydrated || needsTerms || undefined}
       aria-busy={!hydrated || undefined}
     >
       {/* The handle stays mounted while its own drag collapses the sidebar, so the drag can reopen it. */}
@@ -10859,36 +10929,43 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
         <ConversationOverflowProbe scrollerRef={conversationRef} />
 
         <div className="composer-dock" onPointerDownCapture={readOnInteraction} onKeyDownCapture={readOnInteraction}>
-          {(isCodebase(selected) || selectedGoal) && (
-            /* Tabs on the composer's top edge: the thread's `/goal`, then the Git button, which lives above the composer at every width. Run is in the details card. */
-            <div className="composer-tabs">
-              <ComposerGoal goal={selectedGoal} working={selected.status === "working"} onClear={clearSelectedGoal} onDismiss={dismissSelectedGoal} />
-              {isCodebase(selected) && (
-                <div className="code-git-strip" role="group" aria-label="Git">
-                  <CodeGitButton
-                    variant="strip"
-                    path={selectedFolder}
-                    status={liveGit.status}
-                    changeStats={changeStats}
-                    changesOpen={codeChangesOpen}
-                    actionId={preferences.codeGitAction}
-                    busy={Boolean(codeGitAction.kind)}
-                    busyText={codeGitAction.kind === "merge-check" ? "Checking the cloud machine…" : codeGitAction.kind === "merge" ? `Merging into ${selectedWorktree?.base || "base"}…` : codeGitAction.kind === "discard-branch" ? "Discarding branch…" : ""}
-                    worktree={selectedWorktree}
-                    worktreeStatus={selectedBranchStatus}
-                    onMerge={mergeSelectedBranch}
-                    onDiscardBranch={discardSelectedBranch}
-                    error={codeGitAction.error}
-                    notice={codeGitAction.notice}
-                    onToggleChanges={toggleChangesInspector}
-                    onRun={runCodeGitAction}
-                    onBranchChanged={() => liveGit.refresh({ silent: true })}
-                    runKeyshortcuts="Meta+P"
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          <div className="composer-tabs">
+            <ComposerRunMarker
+              draftStore={draftStoreRef.current}
+              providerId={selectedRunModel.providerId}
+              model={selectedCatalogModel}
+              goal={selectedGoal}
+              work={markerWork}
+              working={selected.status === "working"}
+              waiting={selected.status === "needs-input" || Boolean(pendingDecision)}
+              onClear={clearSelectedGoal}
+              onDismiss={dismissSelectedGoal}
+            />
+            {isCodebase(selected) && (
+              <div className="code-git-strip" role="group" aria-label="Git">
+                <CodeGitButton
+                  variant="strip"
+                  path={selectedFolder}
+                  status={liveGit.status}
+                  changeStats={changeStats}
+                  changesOpen={codeChangesOpen}
+                  actionId={preferences.codeGitAction}
+                  busy={Boolean(codeGitAction.kind)}
+                  busyText={codeGitAction.kind === "merge-check" ? "Checking the cloud machine…" : codeGitAction.kind === "merge" ? `Merging into ${selectedWorktree?.base || "base"}…` : codeGitAction.kind === "discard-branch" ? "Discarding branch…" : ""}
+                  worktree={selectedWorktree}
+                  worktreeStatus={selectedBranchStatus}
+                  onMerge={mergeSelectedBranch}
+                  onDiscardBranch={discardSelectedBranch}
+                  error={codeGitAction.error}
+                  notice={codeGitAction.notice}
+                  onToggleChanges={toggleChangesInspector}
+                  onRun={runCodeGitAction}
+                  onBranchChanged={() => liveGit.refresh({ silent: true })}
+                  runKeyshortcuts="Meta+P"
+                />
+              </div>
+            )}
+          </div>
           {conversationViewport.away && <button type="button" className="conversation__jump" onClick={conversationViewport.jumpToLatest}>{conversationViewport.hasNewContent ? "New content · Jump to latest ↓" : "Jump to latest ↓"}</button>}
           {pendingChoice && !pendingChoice.livePermission ? (
             <DecisionWindow
@@ -11015,7 +11092,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
           />
         ) : <form
           className={`composer${pendingDecision ? " is-awaiting-choice" : ""}${composerDropActive ? " is-drop-target" : ""}`}
-          onSubmit={submitMessage}
+          onSubmit={submitComposer}
           onDragEnter={handleComposerDragOver}
           onDragOver={handleComposerDragOver}
           onDragLeave={handleComposerDragLeave}
@@ -11041,7 +11118,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
               activeIndex={mentionActiveIndex}
               onSelect={selectComposerSuggestion}
               onClose={() => setMentionToken(null)}
-              label={mentionToken.trigger === "/" ? "Choose a skill" : "Tag a plugin or MCP"}
+              label={mentionToken.trigger === "/" ? "Choose a command or skill" : "Tag a plugin or MCP"}
             />}</MotionPresence>
             <ComposerInputArea
               draftStore={draftStoreRef.current}
@@ -11065,6 +11142,7 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
               promptSuggestionsMode={preferences.promptSuggestions}
               suggestionBlocked={suggestionBlocked}
             />
+            <ComposerDictation draftStore={draftStoreRef.current} caret={composerCaret} onInsert={insertDictatedText} disabled={Boolean(pendingDecision)} />
           </div>
           <div className="composer__toolbar">
             <div className="composer__left-controls">
@@ -11849,6 +11927,9 @@ export function App({ speedPreview: suppliedSpeedPreview = null, documentsPrevie
     </div>
     ) : null}
     {setupScreen}
+    <MotionPresence exitToken="--modal-close-dur">{needsTerms && (
+      <TermsNotice onAgree={() => setPreferences((current) => ({ ...current, setup: agreeToTerms(current.setup) }))} />
+    )}</MotionPresence>
     </>
   );
 }

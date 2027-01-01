@@ -73,7 +73,7 @@ test("Desktop Settings nav lists Providers and Models, and omits Plan & Credits"
   })));
   assert.match(text, /Agent Memory/);
   assert.match(text, /Providers Models/);
-  assert.match(text, /Permissions Secrets Browser Use Computer Use Folders/);
+  assert.match(text, /Permissions Secrets Browser Use Computer Use Dictation Folders/);
   assert.match(text, /Appearance Notifications Mobile Usage Keyboard Shortcuts/);
   assert.doesNotMatch(text, /Plan & Credits/);
 });

@@ -11,6 +11,7 @@ dist/
 coverage/
 .vite/
 build/cua/
+build/dictation/
 
 release/
 *.dmg

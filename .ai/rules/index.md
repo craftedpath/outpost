@@ -18,7 +18,7 @@ Before planning or editing, find every row whose globs match the paths you will 
 | `desktop/electron/computers/**` | .ai/rules/electron-computers.md |
 | `desktop/electron/**` | .ai/rules/electron.md |
 | `desktop/src/**`, `desktop/electron/{workspace,ai}/**`, `desktop/tests/single-agent.test.mjs` | .ai/rules/no-teammates.md |
-| `desktop/src/{onboarding.js,OutpostSetup.jsx,SetupGalaxy.jsx,App.jsx}`, `desktop/tests/onboarding.test.mjs` | .ai/rules/onboarding.md |
+| `desktop/src/{onboarding.js,OutpostSetup.jsx,TermsNotice.jsx,SetupGalaxy.jsx,App.jsx}`, `desktop/tests/onboarding.test.mjs` | .ai/rules/onboarding.md |
 | `desktop/electron/{ai,code}/**`, `desktop/src/{toolPolicyTable.js,permissionSettings.js,PermissionsSettings.jsx,PermissionPrompt.jsx,ComposerPermissionsPicker.jsx}`, `desktop/tests/{tool-policy,permission-flow,permission-prompt}.test.mjs` | .ai/rules/permissions.md |
 | `desktop/src/{AppSettingsModal.jsx,PermissionsSettings.jsx,shortcutSearch.js}` | .ai/rules/settings.md |
 | `desktop/src/{App.jsx,CodebasePicker.jsx,codebases.js,codebaseFolder.js,folderOrganization.js,runningFolderColor.js,ThreadShelf.jsx,ThreadShelfMotion.jsx,ThreadStatusMark.jsx,threadShelf.css,threadStatus.js,threadSnooze.js}`, `desktop/src/{ChatHistoryMenu.jsx,chatHistory.js,ChatDetailsCard.jsx,sidebarSections.js}` | .ai/rules/sidebar.md |

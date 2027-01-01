@@ -20,7 +20,7 @@ const ENV_FILE = `${HOME}/.outpost-claude-env`;
 const CHATGPT_HOSTS = ["chatgpt.com", "*.chatgpt.com"];
 export const E2B_SECRET = "e2b";
 /** What runs a turn, by its name on the machine. */
-const RUNNER_FILES = { "runner.mjs": "./machine-runner.mjs", "pi-extension.mjs": "./pi-extension.mjs", "pi-tool-values.mjs": "../ai/pi-tool-values.mjs" };
+const RUNNER_FILES = { "runner.mjs": "./machine-runner.mjs", "codex-goals.mjs": "./codex-goals.mjs", "pi-extension.mjs": "./pi-extension.mjs", "pi-tool-values.mjs": "../ai/pi-tool-values.mjs" };
 
 const source = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 const keyOf = (root) => createHash("sha256").update(root).digest("hex").slice(0, 12);

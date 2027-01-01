@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import "./motion.css";
+import "./dictation.css";
 import { paceAmbientMotion } from "./ambientMotion";
 import { ACCENT_COLOR_STORAGE_KEY, applyAccentColor, storedAccentColor } from "./accentColor";
 
@@ -29,6 +30,7 @@ const surface = new URLSearchParams(window.location.search).get("surface");
 
 async function loadSurface() {
   if (surface === "browser" && window.browser) return (await import("./BrowserWindow.jsx")).BrowserWindow;
+  if (surface === "dictation" && window.dictationStrip) return (await import("./DictationStrip.jsx")).DictationStripWindow;
   if (QaPage) return QaPage;
   return (await import("./App.jsx")).App;
 }

@@ -14,6 +14,15 @@ export const SETUP_STEPS = [
   { id: "ready", label: "Ready" },
 ];
 
+export const TERMS_URL = "https://outpost.computer/terms";
+export const PRIVACY_URL = "https://outpost.computer/privacy";
+
+/**
+ * The effective date of the terms people are asked to agree to. Change it only
+ * when the terms change in a way that matters: everyone is asked again.
+ */
+export const TERMS_VERSION = "2026-12-31";
+
 export const SETUP_STEP_ALIASES = {
   notify_completed: "notifications",
   notify_needs_input: "notifications",
@@ -79,7 +88,7 @@ export function firstName(name, email) {
 
 export function snapshotSetup(state = {}) {
   const migrated = migrateProviderId(state.provider);
-  const provider = FEATURED_PROVIDER_IDS.includes(migrated) || migrated === CLAUDE_CODE_PROVIDER_ID ? migrated : "";
+  const provider = FEATURED_PROVIDER_IDS.includes(migrated) || migrated === CLAUDE_CODE_PROVIDER_ID || migrated === "grok-build" ? migrated : "";
 
   return {
     provider,
@@ -112,7 +121,17 @@ export function completeSetup(account, answers, now = new Date()) {
     completedAt: now.toISOString(),
     accountId: accountKey(account),
     answers: snapshotSetup(answers),
+    terms: { version: TERMS_VERSION, agreedAt: now.toISOString() },
   };
+}
+
+/** True for someone who finished setup before the current terms. Setup asks everyone else. */
+export function needsTermsAgreement(setup) {
+  return hasCompletedSetup(setup, null) && String(setup.terms?.version || "") < TERMS_VERSION;
+}
+
+export function agreeToTerms(setup, now = new Date()) {
+  return { ...setup, terms: { version: TERMS_VERSION, agreedAt: now.toISOString() } };
 }
 
 export function isSetupStep(id) {

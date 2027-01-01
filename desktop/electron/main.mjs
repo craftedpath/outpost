@@ -1,6 +1,6 @@
 import { createDataSession } from "./workspace-providers/project-data.mjs";
 import { randomUUID } from "node:crypto";
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences, webContents } from "electron";
 import Store from "electron-store";
 import { cacheStoreReads } from "./cached-store.mjs";
 import { createLifecycleLog } from "./lifecycle-log.mjs";
@@ -20,11 +20,13 @@ import { createBrowserScriptRunner } from "./computers/browser-script.mjs";
 import { createChromeBridge } from "./computers/chrome-bridge.mjs";
 import { createBrowserToolRuntime } from "./computers/browser-tools.mjs";
 import { createCuaService, combineBrowserRuntimes, combineComputerRuntime, compactCuaRuntime } from "./computers/cua-service.mjs";
+import { createDictationMain } from "./dictation/dictation-main.mjs";
 import { createEventCoalescer } from "./ai/event-coalescer.mjs";
 import { createRunJournal } from "./ai/run-journal.mjs";
 import { loadFireworksUsage } from "./ai/fireworks-usage.mjs";
 import { consumeCodexResetCredit, loadCodexUsage } from "./ai/codex-usage.mjs";
 import { loadOpenRouterUsage } from "./ai/openrouter-usage.mjs";
+import { createGrokProvider } from "./ai/grok-provider.mjs";
 import { loadAntigravityUsage } from "./ai/antigravity-usage.mjs";
 import { loadClaudeCodeUsage } from "./ai/claude-code-usage.mjs";
 import { createClaudeCodeModelNamesReader } from "./ai/claude-code-models.mjs";
@@ -60,7 +62,7 @@ import { connectedTitleProviderId, generateChatTitle } from "./ai/chat-title.mjs
 import { createPermissionReviewer, permissionReviewRuntimes } from "./ai/permission-review.mjs";
 import { createWorkLog } from "./work-log/work-log.mjs";
 import { createFolderIcons } from "./work-log/folder-icon.mjs";
-import { createMemoryPasses, memoryPassProviderId, routinesForScope } from "./learning/memory-passes.mjs";
+import { createMemoryPasses, memoryPassProviderId, routinesForScope, threadTopic } from "./learning/memory-passes.mjs";
 import { createMcpToolCatalogStore } from "./plugins/mcp-tool-catalog.mjs";
 import { generateCommitMessage } from "./ai/commit-message.mjs";
 import { bundledSkillsRoot, discoverFederatedPlugins, isInternalOutpostSkill } from "./plugins/federated-sources.mjs";
@@ -329,7 +331,9 @@ async function stopActiveRuns() {
 function cleanUpBeforeQuit() {
   remoteMain.stop();
   quitCleanup ||= (async () => {
+    grok.cancel();
     antigravitySetup?.abort();
+    dictation.dispose();
     await stopActiveRuns();
     codeTerminals.killAll();
     previewServers.dispose();
@@ -384,6 +388,12 @@ const remoteMain = createRemoteMain({
     if (!appQuitting && (!mainWindow || mainWindow.isDestroyed())) createWindow({ show: false });
   },
   power: { powerMonitor, powerSaveBlocker, markerPath: join(app.getPath("userData"), "remote-sleep-hold.pid") },
+  log: (event, details) => lifecycleLog.write(event, details),
+});
+const dictation = createDictationMain({
+  electron: { app, BrowserWindow, clipboard, ipcMain, screen, shell, systemPreferences, webContents },
+  store,
+  getMainWindow: () => mainWindow,
   log: (event, details) => lifecycleLog.write(event, details),
 });
 const agentCanvasPublisher = {
@@ -994,6 +1004,15 @@ const codexUpdater = createCodexUpdater({
   isBusy: async ({ executable, signedIn }) => !signedIn || codexClient.isBusy() || await codexDaemonRunning({ executable }),
 });
 
+const grok = createGrokProvider({
+  readKey: () => decryptSecret(store.get("grok.credential", null)),
+  saveKey: key => store.set("grok.credential", encryptSecret(key)),
+  clearKey: () => store.delete("grok.credential"),
+  openExternal: url => shell.openExternal(url),
+  cachedModels: store.get("grok.models", []),
+  cache: models => store.set("grok.models", models),
+});
+
 const antigravityRelease = managedAntigravityRelease(app.getPath("userData"));
 let antigravityStatus = { models: [], canInstall: Boolean(antigravityRelease) };
 let antigravityTask = null;
@@ -1063,6 +1082,7 @@ async function refreshPiSnapshot({ force = false } = {}) {
     }),
     codexStatus.refresh({ force }),
     checkAntigravity({ force }),
+    grok.refresh({ force }),
   ]);
   piSnapshot = snapshot;
   return piSnapshot;
@@ -1083,7 +1103,7 @@ function codexModelOption(model) {
  * memory). ChatGPT side jobs run on Codex; every other provider on Pi.
  */
 async function completeText(options = {}) {
-  if (isAntigravityProvider(options.providerId)) throw new Error("Choose a model that supports background text generation.");
+  if (options.providerId === "grok-build" || isAntigravityProvider(options.providerId)) throw new Error("Choose a model that supports background text generation.");
   if (isCodexProvider(options.providerId)) return (await loadCodexSessionModule()).completeWithCodex({ client: codexClient, ...options });
   return (await ensurePiHost()).complete(options);
 }
@@ -1103,11 +1123,11 @@ function aiProviderStatus() {
     ...piSnapshot,
     ...selection,
   });
-  return withAntigravityStatus(withClaudeCodeStatus(
+  return grok.status(withAntigravityStatus(withClaudeCodeStatus(
     withCodexStatus(pi, { ...codexStatus.current(), update: codexUpdater.state() }, selection),
     { ...claudeCodeStatus.current(), update: claudeCodeUpdater.state() },
     selection,
-  ), antigravityStatus, selection);
+  ), antigravityStatus, selection), selection);
 }
 
 function withRunSearchDefinitions(request, definitions = []) {
@@ -1145,7 +1165,7 @@ function aiProviderRuntimeFor(request = {}) {
     model,
     models,
     catalog: models,
-    apiKey: modelProviderApiKey(providerId),
+    apiKey: providerId === "grok-build" ? "" : modelProviderApiKey(providerId),
     baseUrl: provider.baseUrl,
     providerPreferences: null,
   };
@@ -1742,13 +1762,15 @@ async function runPiBot(event, request, handle = registerRun(request.runId)) {
     handle.claudeCode = claudeCode;
     if (request.botId) cancelPiPromptSuggestion(request.botId);
     const cloudTree = cloudWorktree(request);
-    if (cloudTree && antigravity) throw new Error(CLOUD_PROVIDER_MESSAGE);
+    const grokBuild = runtime.providerId === "grok-build";
+    if (cloudTree && (antigravity || grokBuild)) throw new Error(CLOUD_PROVIDER_MESSAGE);
     const verifyPreview = (url) => outpostBrowser.service.verifyPreview(runId, request.browserSandbox, url);
     const cloudRun = cloudTree ? await cloud.runOptions(cloudTree, { runId, request: { ...handle.request, providerId: runtime.providerId }, onPreview: verifyPreview }) : null;
     const suggestReply = !request.scheduledRun && promptSuggestionsEnabledFor(request.promptSuggestions);
-    const host = claudeCode || codex || antigravity ? null : await ensurePiHost();
+    const host = claudeCode || codex || antigravity || grokBuild ? null : await ensurePiHost();
     const runAgent = antigravity
       ? (await loadAntigravitySessionModule()).runAntigravityAgent
+      : grokBuild ? grok.run
       : cloudRun
         ? (await import("./cloud/cloud-agent.mjs")).runCloudAgent
       : claudeCode
@@ -1768,7 +1790,7 @@ async function runPiBot(event, request, handle = registerRun(request.runId)) {
       request: { ...request, images, browserBackend, userChrome, browserUse: browserUseEnabled(), computerUse: tools.computerUse, providerId: runtime.providerId, model: runModel, modelCatalog, secretInstructions: secrets.instructions },
       workingDirectory,
       userDataPath: app.getPath("userData"),
-      ...(antigravity ? { executablePath: antigravityStatus.executable } : claudeCode
+      ...(grokBuild ? {} : antigravity ? { executablePath: antigravityStatus.executable } : claudeCode
         ? {
             executablePath: claudeCodeStatus.current().executable,
             appVersion: app.getVersion(),
@@ -2002,7 +2024,7 @@ async function prepareAndRunBot(event, request, handle) {
   const [, pluginContext, workspaceContext] = await Promise.all([
     refreshPiSnapshot().catch(() => {}),
     enabledAgentPluginContext(request.prompt, request.capabilities || [], request.skillAccess, request.mcpAccess, { defaultMcp: true }),
-    workspaceProviderRegistry.agentContext(request.workspaceBinding, { upkeep: !request.threadId && !request.scheduledRun && !request.internalRelay }),
+    workspaceProviderRegistry.agentContext(request.workspaceBinding, { upkeep: !request.threadId && !request.scheduledRun && !request.internalRelay, topic: threadTopic(request) }),
   ]);
   const workspaceMcpDefinition = withRunIdentity(workspaceContext.mcpDefinition, request);
   const enrichedRequest = {
@@ -2108,6 +2130,14 @@ async function configureCodexProvider(request = {}) {
 }
 
 async function configureAiProvider(_event, request) {
+  if (request?.providerId === "grok-build") {
+    const model = await grok.configure({ apiKey: request.apiKey, action: request.action === "cancel" ? "cancel" : undefined });
+    if (model && request.makeDefault !== false) {
+      store.set("ai.provider", "grok-build");
+      store.set("ai.model", model);
+    }
+    return aiProviderStatus();
+  }
   if (isAntigravityProvider(request?.providerId)) {
     if (request.action === "cancel") {
       antigravitySetup?.abort(new Error("Antigravity setup canceled."));
@@ -2177,7 +2207,7 @@ async function selectAiModel(_event, request) {
   piSnapshot = await host.selectModel({
     providerId: request?.providerId,
     model: request?.model,
-    extraGroups: [...codexGroups(), ...claudeCodeProviderGroups(claudeCodeStatus.current()), ...antigravityProviderGroups(antigravityStatus)],
+    extraGroups: [...codexGroups(), ...claudeCodeProviderGroups(claudeCodeStatus.current()), ...antigravityProviderGroups(antigravityStatus), ...grok.groups()],
   });
   return aiProviderStatus();
 }
@@ -2214,6 +2244,15 @@ async function signOutCodexProvider() {
 }
 
 async function signOutAiProvider(_event, request = {}) {
+  if (request.providerId === "grok-build") {
+    await grok.configure({ action: "logout" });
+    if (store.get("ai.provider") === "grok-build") {
+      const next = aiProviderStatus().providerGroups.find(group => group.models?.length);
+      store.set("ai.provider", next?.id || CODEX_PROVIDER_ID);
+      store.set("ai.model", next?.models[0].value || null);
+    }
+    return aiProviderStatus();
+  }
   if (isAntigravityProvider(request.providerId)) {
     if ([...activeRuns.values()].some((run) => run.antigravity || run.antigravityImage)) throw new Error("Stop active Antigravity chats before signing out.");
     await checkAntigravity({ action: "logout" });
@@ -2503,6 +2542,7 @@ ipcMain.handle("outpost:fireworks-usage", fireworksUsage);
 ipcMain.handle("outpost:codex-usage", codexUsage);
 ipcMain.handle("outpost:codex-reset-credit", codexConsumeResetCredit);
 ipcMain.handle("outpost:openrouter-usage", openRouterUsage);
+ipcMain.handle("outpost:grok-usage", () => grok.usage());
 ipcMain.handle("outpost:antigravity-usage", () => loadAntigravityUsage(app.getPath("userData")));
 ipcMain.handle("outpost:claude-code-usage", claudeCodeUsage);
 ipcMain.handle("outpost:select-ai-model", selectAiModel);
@@ -2888,7 +2928,8 @@ app.whenReady().then(async () => {
   // Their journals must exist before the window asks which runs are still live.
   const cloudRuns = cloud.unfinishedRuns();
   for (const { runId, request } of cloudRuns) runJournal.start(runId, { botId: request.botId, seq: Date.now() });
-  createWindow();
+  // Opened by the login setting under Settings > Dictation: wait in the Dock instead of covering the desktop.
+  createWindow({ show: !app.getLoginItemSettings().wasOpenedAtLogin });
   refreshAppMenu();
   remoteMain.start();
   // Once the Chrome extension is set up, keep its folder current with this build and its bridge listening.
@@ -2935,6 +2976,7 @@ app.whenReady().then(async () => {
     console.warn("Outpost Pi provider catalog failed to load:", error.message);
   });
   claudeCodeUpdater.start();
+  dictation.start();
   codexUpdater.start();
   resumeCloudRuns(cloudRuns);
   void cloud.service.startUp().catch((error) => lifecycleLog.write("cloud.start-failed", { error: error.message }));
@@ -2942,6 +2984,7 @@ app.whenReady().then(async () => {
   setTimeout(() => void workLog.runDue(), 90_000).unref();
   setInterval(() => void workLog.runDue(), 15 * 60_000).unref();
   setTimeout(() => void memoryPasses.runDue(), 60_000).unref();
+  setInterval(() => void memoryPasses.runDue(), 15 * 60_000).unref();
 });
 
 app.on("second-instance", () => {

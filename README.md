@@ -15,14 +15,16 @@ Your projects and chat history live on your Mac. No Outpost account required.
 
 ## Run locally
 
-Requires Node.js 22+ and macOS (for the Electron desktop app).
+Requires Node.js 22.13+ and macOS (for the Electron desktop app).
 
 ```bash
 npm ci --prefix desktop
 npm run desktop:dev
 ```
 
-When Outpost opens, connect any AI provider you already use in **Settings > Providers** (Anthropic, OpenAI, Codex CLI, Claude Code CLI, Google / Antigravity, OpenRouter, Fireworks, or Meta). API keys and credentials stay in your local OS Keychain / Electron `safeStorage`.
+When Outpost opens, connect any AI provider you already use in **Settings > Providers** (Anthropic, OpenAI, Codex CLI, Claude Code CLI, Grok Build, Google / Antigravity, OpenRouter, Fireworks, or Meta). API keys and credentials stay in your local OS Keychain / Electron `safeStorage`.
+
+For **Grok Build**, sign in through your browser or enter a personal API key with CLI and SDK access. Outpost lists the models available to your account. Your plan's limits and charges apply. Grok Build runs locally on your Mac and sends prompts to the provider. Disconnecting removes the key from Outpost. To revoke the key, use your provider's account settings.
 
 ## Build a local macOS app
 
@@ -53,4 +55,4 @@ Report bugs and request features through issues. Outpost does not take pull requ
 
 ## License
 
-Outpost's own code is under the [MIT license](LICENSE). Dependencies and fonts keep their own licenses. One of them, `@anthropic-ai/claude-agent-sdk`, is not open source: Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) cover it. Outpost does not include Claude Code; it runs the copy you install. Excalifont and Mona Sans use the SIL Open Font License.
+Outpost's own code is under the [MIT license](LICENSE). Dependencies and fonts keep their own licenses. Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) cover the proprietary `@anthropic-ai/claude-agent-sdk`. Outpost runs the copy of Claude Code you install. Grok Build uses `@cursor/sdk` under [Cursor's terms](https://cursor.com/terms-of-service). Excalifont and Mona Sans use the SIL Open Font License.

@@ -1,8 +1,7 @@
 import { join } from "node:path";
 import { codexEffort, codexHomeDir, codexServiceTier, codexThreadId, codexToolSignature, parseCodexThreadId } from "../ai/codex-provider.mjs";
-import { codexDynamicTools, codexMcpRuntimeForInstructions, codexThreadConfig, codexToolNameMap, codexUserInput, createCodexEventAdapter } from "../ai/codex-session.mjs";
+import { codexDynamicTools, codexMcpRuntimeForInstructions, codexThreadConfig, codexToolNameMap, codexMessage, createCodexEventAdapter } from "../ai/codex-session.mjs";
 import { wrapMcpToolSearchRuntime } from "../ai/mcp-tool-search.mjs";
-import { promptWithHistory } from "../ai/run-history.mjs";
 import { tokenClaims } from "./codex-placeholder.mjs";
 import { CloudError, HOME } from "./e2b-provider.mjs";
 
@@ -67,6 +66,7 @@ export function createCodexEngine({ request, client, modelOption = {} }) {
     start({ record, cwd, instructions, runtimes, secretEnv, remote }) {
       // Kept with the machine, because the tools can differ by the time a restarted Outpost picks this turn up.
       record.codex = { ...record.codex, signature };
+      const message = codexMessage(request, modelOption, remote);
       const effort = codexEffort(request.reasoningEffort, modelOption);
       const serviceTier = codexServiceTier(request.speedMode, modelOption);
       return {
@@ -83,18 +83,15 @@ export function createCodexEngine({ request, client, modelOption = {} }) {
           approvalPolicy: "never",
           sandbox: "danger-full-access",
           // Images come from Outpost's own tool, which saves them on the Mac and copies them here.
-          config: codexThreadConfig({ nativeImages: false }),
+          config: { ...codexThreadConfig({ nativeImages: false }), ...(message.goal && effort ? { model_reasoning_effort: effort } : {}) },
           developerInstructions: instructions,
         },
         turn: { ...(request.model ? { model: request.model } : {}), ...(effort ? { effort } : {}), summary: "auto", ...(serviceTier ? { serviceTierForTurn: serviceTier } : {}) },
-        message: {
-          input: codexUserInput(remote(promptWithHistory(request, true)), request.images),
-          freshInput: codexUserInput(remote(promptWithHistory(request, false)), request.images),
-        },
+        message,
       };
     },
     resuming: (start, session) => ({ ...start, resume: session || "" }),
-    message: (text, images) => ({ input: codexUserInput(text, images) }),
+    message: (text, images) => codexMessage({ prompt: text, images }, modelOption),
     goalSet: () => null,
     adapter({ toolInfo, onEvent }) {
       const adapter = createCodexEventAdapter({ toolInfo, onEvent, outpostToolName: (name) => names.get(name) || name });

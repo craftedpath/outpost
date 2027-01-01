@@ -157,10 +157,13 @@ server.registerTool("outpost-actions", {
 })));
 
 server.registerTool("outpost-memory", {
-  description: "Reads, creates, edits, updates, or archives local workspace or per-record memory entries.",
+  description: "Searches, reads, creates, edits, updates, or archives workspace and per-record memory entries. search covers every memory unless record_id narrows it. history lists an entry's earlier versions, and restore brings one back by revision, or an archived entry without one.",
   inputSchema: {
-    action: z.enum(["read", "create", "edit", "update", "archive"]).default("read"),
+    action: z.enum(["search", "read", "create", "edit", "update", "archive", "history", "restore"]).default("read"),
     name: z.string().optional(),
+    query: z.string().optional().describe("Words to search for."),
+    limit: z.number().int().min(1).max(50).optional().describe("Most search results to return. 10 by default."),
+    revision: z.number().int().optional().describe("The earlier version restore brings back, from history."),
     record_id: z.string().optional(),
     description: z.string().optional(),
     type: z.enum(["user", "feedback", "project", "reference"]).optional(),

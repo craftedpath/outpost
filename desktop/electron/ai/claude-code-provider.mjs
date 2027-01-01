@@ -91,8 +91,8 @@ export function claudeCodeSessionId(threadId) {
  * provider, or the first other connected one; "" when none is connected.
  */
 export function sideJobProviderId(providerId, status = {}) {
-  if (!isClaudeCodeProvider(providerId)) return providerId;
-  return [status.providerId, ...(status.savedProviderIds || [])].find((id) => id && !isClaudeCodeProvider(id)) || "";
+  if (!isClaudeCodeProvider(providerId) && providerId !== "grok-build") return providerId;
+  return [status.providerId, ...(status.savedProviderIds || [])].find((id) => id && id !== "grok-build" && !isClaudeCodeProvider(id)) || "";
 }
 
 export function claudeCodeReady(status = {}) {

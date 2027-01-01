@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { createSdkMcpServer, getSessionInfo, query as claudeQuery, tool } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { APP_SLUG, STORE_NAME } from "../../src/appIdentity.js";
+import { goalCommandError, goalCommandText, parseGoalCommand } from "../../src/goalStatus.js";
 import { permissionPromptView } from "../../src/toolPermissionView.js";
 import { sanitizePromptSuggestion } from "../../src/promptSuggestion.js";
 import { isFolderRun } from "../code/code-mode.mjs";
@@ -730,17 +731,13 @@ export function repositoryInstructions(cwd) {
   return files.map((file) => `Repository instructions from ${file}:\n${readFileSync(file, "utf8").slice(0, 40_000)}`).join("\n\n");
 }
 
-const GOAL_COMMAND = /^\/goal(?:\s|$)/i;
-const GOAL_CLEAR_WORDS = new Set(["clear", "stop", "off", "reset", "none", "cancel"]);
-
-/**
- * The `/goal` command in a prompt, without anything Outpost appended after it
- * (a blank line starts Outpost's own instructions), or "" when the prompt is not one.
- */
-export function claudeCodeGoalCommand(text) {
-  const typed = String(text || "").trim();
-  if (!GOAL_COMMAND.test(typed)) return "";
-  return typed.split(/\n\s*\n/)[0].trim();
+/** Keep the slash command separate from any instructions appended by Outpost. */
+export function claudeCodeGoalCommand(text, draft) {
+  const typed = goalCommandText(text, draft);
+  const command = parseGoalCommand(typed);
+  const problem = goalCommandError(command, "claude-code");
+  if (problem) throw new Error(problem);
+  return command ? typed : "";
 }
 
 /**
@@ -749,7 +746,7 @@ export function claudeCodeGoalCommand(text) {
  * starts with `/`, and Claude Code would read it as plain text.
  */
 export function claudeCodePromptText(request, resuming) {
-  return claudeCodeGoalCommand(request?.prompt) || promptWithHistory(request, resuming);
+  return claudeCodeGoalCommand(request?.prompt, request?.commandText) || promptWithHistory(request, resuming);
 }
 
 /**
@@ -758,12 +755,11 @@ export function claudeCodePromptText(request, resuming) {
  * the `claude` process that held the goal is gone, Claude Code answers "No goal
  * set" and never sends its own null, which left Outpost's goal tab stuck open.
  */
-export function claudeCodeGoalSetEvent(text, now = Date.now()) {
-  const command = claudeCodeGoalCommand(text);
-  const condition = command.replace(GOAL_COMMAND, "").trim();
-  if (!condition) return null;
-  if (GOAL_CLEAR_WORDS.has(condition.toLowerCase())) return { type: "goal", value: null };
-  return { type: "goal", value: { condition, iterations: 0, set_at: now, tokens_at_start: 0 } };
+export function claudeCodeGoalSetEvent(text, now = Date.now(), draft) {
+  const command = parseGoalCommand(claudeCodeGoalCommand(text, draft));
+  if (command?.kind === "clear") return { type: "goal", value: null };
+  if (command?.kind !== "set") return null;
+  return { type: "goal", value: { condition: command.condition, iterations: 0, set_at: now, tokens_at_start: 0 } };
 }
 
 function claudeImageParts(images = []) {
@@ -1057,11 +1053,11 @@ export async function runClaudeCodeAgent({
   if (resume) await adoptClaudeCodeSession(resume, cwd, { configDir: String(env?.CLAUDE_CONFIG_DIR || "").trim() || join(homedir(), ".claude") }).catch(() => false);
   stopClaudeCodePromptSuggestion(resume);
   const prompt = createPromptStream(userMessage(claudeCodePromptText(request, Boolean(resume)), request.images));
-  const reportGoalSet = (text) => {
-    const event = claudeCodeGoalSetEvent(text);
+  const reportGoalSet = (text, draft) => {
+    const event = claudeCodeGoalSetEvent(text, Date.now(), draft);
     if (event) onEvent(event);
   };
-  reportGoalSet(request.prompt);
+  reportGoalSet(request.prompt, request.commandText);
   const abortController = new AbortController();
   const abort = () => {
     prompt.close();

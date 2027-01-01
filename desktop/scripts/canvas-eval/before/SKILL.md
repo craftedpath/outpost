@@ -121,7 +121,7 @@ export default function AdsReport() {
       <Recommendation title="Pause Electrical Safety PMax" impact="high" effort="low" prompt="Pause Electrical Safety PMax and move its budget to NFPA 70E Training.">
         $1,380 for 2 qualified leads.
       </Recommendation>
-      <Sources items={[{ label: "Google Ads account 482-118-0931", detail: "Campaign report, Sep 6 to Oct 5" }]} />
+      <Sources items={[{ label: "Google Ads sample account", detail: "Campaign report, Sep 6 to Oct 5" }]} />
     </Stack>
   );
 }

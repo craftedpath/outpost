@@ -62,6 +62,7 @@ function continuedWorkMessage(message, now) {
   const next = createWorkMessage(message.runId, now);
   next.steerTextBase = String(message.streamText || message.steerTextBase || message.text || "");
   if (message.work.plan) next.work.plan = message.work.plan;
+  if (message.work.persistentSince) next.work.persistentSince = message.work.persistentSince;
   return next;
 }
 
@@ -185,6 +186,8 @@ export function updateWorkTranscript(conversation, event, now = Date.now()) {
   const message = conversation.messages.find((item) => item.id === id);
   if (!message?.work) return conversation;
   const work = { ...message.work, updatedAt: now };
+  if (event.type === "run.persistent") work.persistentSince = event.since;
+  if (event.type === "run.model_fallback") delete work.persistentSince;
   if (event.type === "run.plan") {
     work.plan = { steps: event.steps };
     work.streamingText = false;

@@ -46,7 +46,7 @@ export function runErrorMessage(error) {
  * Run start, phases, thinking, session ids and skill-load notes are not progress.
  */
 export function isRunProgressEvent(payload = {}) {
-  if (["run.started", "run.phase", "thread.started", "thinking"].includes(payload.type)) return false;
+  if (["run.started", "run.phase", "run.persistent", "thread.started", "thinking"].includes(payload.type)) return false;
   if (payload.type === "agent.message") return Boolean(String(payload.text || "").trim());
   if (payload.type === "activity") return !String(payload.activity?.id || "").startsWith("skill-audit-");
   return true;
